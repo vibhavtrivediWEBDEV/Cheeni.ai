@@ -46,6 +46,7 @@ function createOverlayWindow(display) {
     minimizable: false,      // Disable minimize
     maximizable: false,      // Disable maximize
     fullscreenable: false,   // Disable fullscreen
+    // REMOVED type: 'panel' - was too aggressive, covered everything
     webPreferences: {
       nodeIntegration: false,        // Security: Disable Node.js integration
       contextIsolation: true,        // Security: Isolate JS contexts
@@ -55,20 +56,30 @@ function createOverlayWindow(display) {
   });
 
   /**
-   * Screen Share Protection (Windows only)
-   */
-  win.setContentProtection(true);
-
-  /**
    * Set the strongest always-on-top level
    */
   win.setAlwaysOnTop(true, 'screen-saver');
 
   /**
-   * macOS: Make window visible on all workspaces and full-screen apps
+   * macOS: EXTREME always-on-top for full-screen apps
    */
   if (process.platform === 'darwin') {
+    // Set always-on-top with highest level
+    win.setAlwaysOnTop(true, 'screen-saver');
+    
+    // Make visible on all workspaces including full-screen apps
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setMinimizable(false);
+    win.setFullScreenable(false);
+    
+    // Force window to top on ready
+    win.once('ready-to-show', () => {
+      win.setAlwaysOnTop(true, 'screen-saver', 1);
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.show();
+      win.focus(); // Force focus to bring to front
+      win.moveTop();
+    });
   }
 
   /**
@@ -77,22 +88,35 @@ function createOverlayWindow(display) {
   win.loadFile(path.join(__dirname, 'public', 'index.html'));
 
   /**
-   * macOS-specific: Instant re-assertion on blur events
-   * This ensures the overlay snaps back on top within a frame when focus changes
-   * More reliable than pure polling, which can have up to 1s delay
+   * Instant re-assertion on blur — ALL platforms, not just macOS
+   * This ensures overlay snaps back on top immediately when focus changes
    */
-  if (process.platform === 'darwin') {
-    // Instantly re-assert always-on-top the moment this window loses focus
-    win.on('blur', () => {
-      if (win.isDestroyed()) return;
-      win.setAlwaysOnTop(true, 'screen-saver', 1);
-      win.showInactive(); // Brings to front WITHOUT stealing focus (avoids focus-fight flicker)
-    });
-  }
+  win.on('blur', () => {
+    if (win.isDestroyed()) return;
+    win.setAlwaysOnTop(true, 'screen-saver', 1);
+    win.showInactive(); // Brings to top without stealing focus
+    
+    // macOS-specific: Also re-assert workspace visibility
+    if (process.platform === 'darwin') {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
+  });
+  
+  /**
+   * Re-assert when window is shown
+   */
+  win.on('show', () => {
+    if (win.isDestroyed()) return;
+    win.setAlwaysOnTop(true, 'screen-saver', 1);
+    
+    if (process.platform === 'darwin') {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
+  });
 
   /**
-   * Periodic focus mechanism to keep window on top (fallback)
-   * This ensures the window stays above browser windows and other apps
+   * Fallback periodic re-assertion (every 250ms)
+   * Ensures overlay stays on top of fullscreen apps
    */
   const focusInterval = setInterval(() => {
     if (win.isDestroyed()) {
@@ -100,13 +124,15 @@ function createOverlayWindow(display) {
       return;
     }
     
-    // Re-apply always-on-top to force it to the top
+    // Re-apply always-on-top
     win.setAlwaysOnTop(true, 'screen-saver');
-    
-    // Use showInactive() instead of focus() to avoid focus tug-of-war
-    // Raises z-order without stealing keyboard/mouse focus
     win.showInactive();
-  }, 1000); // Check every 1 second
+    
+    // macOS-specific: Re-assert workspace visibility
+    if (process.platform === 'darwin') {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
+  }, 250); // Reduced from 1000ms for faster response
 
   /**
    * Development mode: Uncomment to open DevTools for debugging
@@ -296,13 +322,11 @@ app.on('before-quit', () => {
   closeAllOverlayWindows();
 });
 
-// macOS-specific: Re-assert always-on-top when app loses focus (e.g. switching to Chrome)
-if (process.platform === 'darwin') {
-  app.on('browser-window-blur', () => {
-    overlayWindows.forEach((win) => {
-      if (!win.isDestroyed()) {
-        win.setAlwaysOnTop(true, 'screen-saver', 1);
-      }
-    });
+// Re-assert always-on-top when app loses focus — ALL platforms
+app.on('browser-window-blur', () => {
+  overlayWindows.forEach((win) => {
+    if (!win.isDestroyed()) {
+      win.setAlwaysOnTop(true, 'screen-saver', 1);
+    }
   });
-}
+});
