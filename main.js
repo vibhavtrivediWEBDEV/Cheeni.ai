@@ -1,11 +1,12 @@
 /**
  * Invisible Overlay - Main Process
  * Production-ready Electron application with one overlay window per display
- * Each screen gets its own independent overlay window
+ * Each screen gets its own independent overlay window with GLM-5 chat integration
  */
 
 const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
+const { chatWithGLM, testConnection } = require('./chat-service');
 
 /**
  * CRITICAL: Hide from Dock to make overlay visible on fullscreen Spaces
@@ -28,9 +29,10 @@ function createOverlayWindow(display) {
   
   /**
    * Calculate window position (top-right corner of the display)
+   * Chat UI requires more height for message input area
    */
   const windowWidth = 420;
-  const windowHeight = 300;
+  const windowHeight = 550; // Increased height for chat UI
   const paddingX = 30; // Padding from right edge
   const paddingY = 80; // Padding from top edge
   
@@ -91,9 +93,9 @@ function createOverlayWindow(display) {
   }
 
   /**
-   * Load the overlay UI
+   * Load the chat overlay UI
    */
-  win.loadFile(path.join(__dirname, 'public', 'index.html'));
+  win.loadFile(path.join(__dirname, 'public', 'index-chat.html'));
 
   /**
    * Instant re-assertion on blur — ALL platforms, not just macOS
@@ -143,9 +145,9 @@ function createOverlayWindow(display) {
   }, 250); // Reduced from 1000ms for faster response
 
   /**
-   * Development mode: Uncomment to open DevTools for debugging
+   * Development mode: Open DevTools for debugging
    */
-  // win.webContents.openDevTools({ mode: 'detach' });
+  win.webContents.openDevTools({ mode: 'detach' });
 
   /**
    * Cleanup when window is closed
@@ -292,6 +294,21 @@ function setupIPCHandlers() {
   ipcMain.handle('close-all', () => {
     closeAllOverlayWindows();
   });
+
+  /**
+   * GLM-5 Chat Handler
+   * Sends user message to GLM-5 and returns AI response
+   */
+  ipcMain.handle('glm-chat', async (event, data) => {
+    try {
+      const { message, conversationHistory } = data;
+      const response = await chatWithGLM(message, conversationHistory);
+      return { success: true, response };
+    } catch (error) {
+      console.error('GLM-5 chat error:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
 }
 
 /**
@@ -337,6 +354,20 @@ async function ensureScreenRecordingPermission() {
 
 // Create windows when Electron is ready
 app.whenReady().then(async () => {
+  // Test GLM-5 connection on startup
+  console.log('\\n========================================');
+  console.log('🤖 Testing GLM-5 Connection...');
+  console.log('========================================');
+  
+  const glmConnected = await testConnection();
+  
+  if (glmConnected) {
+    console.log('✅ GLM-5 Connected Successfully!');
+  } else {
+    console.log('⚠️  GLM-5 connection failed - chat will use fallback responses');
+  }
+  console.log('========================================\\n');
+
   // Check Screen Recording permission FIRST (macOS Sonoma+)
   const hasPermission = await ensureScreenRecordingPermission();
   

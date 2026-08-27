@@ -31,44 +31,39 @@
     }
 
     /**
-     * Main Container - Glassmorphism Design
-     * Modern dark theme with blur effect, subtle borders, and shadow
-     * -webkit-app-region: drag → Allows dragging from anywhere in the container
+     * Main Container - Chat Application Design
+     * Modern chat UI with glassmorphism effect
+     * -webkit-app-region: drag on header only
      */
     #container {
       width: 100%;
       height: 100%;
-      /* Dark glassmorphism background */
       background: rgba(12, 12, 14, 0.92);
       color: #f0f0f0;
       border-radius: 16px;
-      padding: 18px 20px;
-      /* Soft shadow for floating effect */
+      padding: 0;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55),
                   0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-      /* Glassmorphism blur effect */
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      /* Allow dragging from anywhere in the container */
-      -webkit-app-region: drag;
-      user-select: none;
-      /* Subtle border for depth */
       border: 1px solid rgba(255, 255, 255, 0.08);
-      /* Flexbox layout */
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      overflow: hidden;
     }
 
     /**
-     * Header Section
+     * Header Section - Draggable Area
      * Contains title and close button
      */
     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding: 18px 20px 12px 20px;
       -webkit-app-region: drag;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
     }
 
     /**
@@ -125,13 +120,183 @@
     }
 
     /**
-     * Status Information Container
+     * Chat Messages Container
+     * Scrollable area for message history
      */
-    .status {
-      font-size: 13px;
-      opacity: 0.75;
-      line-height: 1.6;
+    .messages-container {
       flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-app-region: no-drag;
+    }
+
+    /**
+     * Custom Scrollbar Styling
+     */
+    .messages-container::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .messages-container::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .messages-container::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 3px;
+    }
+
+    .messages-container::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /**
+     * Individual Message Bubble
+     */
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-wrap: break-word;
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /**
+     * Sent Message (User)
+     */
+    .message.sent {
+      background: rgba(59, 130, 246, 0.9);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    /**
+     * Received Message (Other)
+     */
+    .message.received {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f0f0f0;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+
+    /**
+     * Message Timestamp
+     */
+    .message-time {
+      font-size: 10px;
+      opacity: 0.6;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .message.received .message-time {
+      text-align: left;
+    }
+
+    /**
+     * Input Container
+     */
+    .input-container {
+      padding: 12px 20px 18px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: rgba(0, 0, 0, 0.2);
+      -webkit-app-region: no-drag;
+      flex-shrink: 0;
+    }
+
+    /**
+     * Message Input Field
+     */
+    .message-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #f0f0f0;
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      resize: none;
+      outline: none;
+      min-height: 38px;
+      max-height: 100px;
+      line-height: 1.4;
+      transition: all 0.2s ease;
+    }
+
+    .message-input:focus {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(59, 130, 246, 0.5);
+    }
+
+    .message-input::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    /**
+     * Send Button
+     */
+    .send-btn {
+      background: rgba(59, 130, 246, 0.9);
+      border: none;
+      border-radius: 12px;
+      height: 38px;
+      min-width: 60px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .send-btn:hover {
+      background: rgba(59, 130, 246, 1);
+      transform: scale(1.02);
+    }
+
+    .send-btn:active {
+      transform: scale(0.98);
+    }
+
+    .send-btn:disabled {
+      background: rgba(59, 130, 246, 0.4);
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /**
+     * Empty State Message
+     */
+    .empty-state {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 13px;
+      padding: 40px 20px;
     }
 
     /**

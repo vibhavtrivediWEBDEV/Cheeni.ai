@@ -1,12 +1,33 @@
-# Implementation Guide - Invisible Overlay
+# Implementation Guide - Chat Overlay
 
-Complete implementation details for creating a production-ready Electron overlay application that works across all macOS Spaces, fullscreen apps, and during screen-sharing.
+Complete implementation details for creating a production-ready Electron **chat overlay application** with messaging UI that works across all macOS Spaces, fullscreen apps, and during screen-sharing.
 
 ---
 
-## 🎯 Core Problem Solved
+## 🎯 Core Features
 
-### The Challenge
+### Chat UI Overlay
+A modern, glassmorphism-styled chat application overlay with:
+- **Message Input Box**: Type messages at the bottom
+- **Message History**: Scrollable chat history
+- **Send Button**: Send messages with Enter or click
+- **Message Bubbles**: Sent (blue) and received (gray) message styles
+- **Timestamps**: Each message shows time sent
+- **Persistent Storage**: Messages saved to localStorage
+- **Multi-Window**: Each display gets its own chat overlay
+
+### Visibility Guarantee
+The overlay remains visible on:
+- All macOS Spaces (virtual desktops)
+- Fullscreen apps (Zoom, Google Meet, browsers)
+- During screen-sharing sessions
+- On all connected displays
+
+---
+
+## 🎯 Core Problems Solved
+
+### The Challenges
 Electron overlay apps on macOS face three critical visibility issues:
 
 1. **Fullscreen Spaces**: macOS creates exclusive Spaces for fullscreen apps (Zoom, Meet, Chrome). Regular Dock apps' windows are NOT rendered in these Spaces.
@@ -66,7 +87,7 @@ if (process.platform === 'darwin') {
 function createOverlayWindow(display) {
   const win = new BrowserWindow({
     width: 420,
-    height: 300,
+    height: 550,        // Taller for chat UI
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -98,6 +119,7 @@ function createOverlayWindow(display) {
 **Key Settings:**
 - `'screen-saver'` level: Highest window level (above everything)
 - `visibleOnFullScreen: true`: Can appear over fullscreen content
+- `height: 550`: Optimized for chat interface with message history
 - `app.dock.hide()`: Allows window to be invited to fullscreen Spaces
 
 ---

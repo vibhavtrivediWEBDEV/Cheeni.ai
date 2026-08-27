@@ -1,9 +1,10 @@
-# Invisible Overlay
+# 🤖 GLM-5 Chat Overlay
 
-A production-ready Electron desktop application with **one overlay window per display**. Each screen gets its own independent, always-on-top overlay window with screen-share exclusion and modern glassmorphism design.
+A production-ready Electron desktop application featuring **live AI chat with GLM-5** with one overlay window per display. Each screen gets its own independent, always-on-top chat window with screen-share exclusion and modern glassmorphism design.
 
 ![Electron](https://img.shields.io/badge/Electron-33.2.0-47848F?logo=electron)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+![AI](https://img.shields.io/badge/AI-GLM--5-blue)
 ![Multi-Display](https://img.shields.io/badge/Mode-One_Window_Per_Screen-green)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
@@ -30,19 +31,29 @@ A production-ready Electron desktop application with **one overlay window per di
 ## ✨ Features
 
 ### Core Features
+- ✅ **Live GLM-5 AI Chat** - Real-time conversations with GLM-5 AI via Bedrock Mantle API
+- ✅ **Chat UI** - Modern messaging interface with input box and message history
 - ✅ **One Window Per Display** - Each screen gets its own overlay window
 - ✅ **Floating Dark Overlay Window** - Modern glassmorphism design with blur effect
 - ✅ **Always on Top** - Highest level (`screen-saver`) ensures window stays above all others
 - ✅ **Frameless Window** - Clean, borderless design without title bar
 - ✅ **Transparent Background** - Allows for modern glassmorphism effects
-- ✅ **Draggable Window** - Drag from anywhere (except buttons) to move the window
+- ✅ **Draggable Window** - Drag from header to move the window
 - ✅ **Close Button** - Top-right clean close button with hover effects
 - ✅ **Screen Share Protection** - `setContentProtection(true)` hides window from Zoom, Google Meet, Teams, etc. (Windows)
 - ✅ **Hidden from Taskbar** - Window doesn't appear in taskbar (`skipTaskbar: true`)
 - ✅ **Resizable** - User can resize the window as needed
 - ✅ **Right-Side Positioning** - Window opens on the right side of each screen
 
-### Multi-Display Support ⭐ NEW
+### AI Chat Features ⭐ NEW
+- 🤖 **Live GLM-5 Responses** - Real-time AI chat powered by Bedrock Mantle API
+- 🤖 **Conversation Context** - Maintains full conversation history for contextual responses
+- 🤖 **Typing Indicator** - Shows "GLM-5 is thinking..." while processing
+- 🤖 **Persistent Messages** - Chat history saved across app restarts
+- 🤖 **Message Bubbles** - Blue for sent, gray for received messages
+- 🤖 **Error Handling** - Graceful error messages with retry capability
+
+### Multi-Display Support ⭐ 
 - 🖥️ **One Overlay Per Screen** - Automatically creates a window for each connected display
 - 🖥️ **Display Hot-Plug** - Automatically creates window when new display is connected
 - 🖥️ **Display Removal** - Automatically closes window when display is disconnected
@@ -107,21 +118,53 @@ npm run dev
 ```
 
 **What happens:**
-- Electron scans all connected displays
-- Creates one overlay window for each screen
-- Each window appears in the top-right corner of its display
-- All windows stay on top of everything
+- ✅ Tests GLM-5 API connection on startup
+- ✅ Electron scans all connected displays
+- ✅ Creates one overlay window for each screen
+- ✅ Each window appears in the top-right corner of its display
+- ✅ All windows stay on top of everything
+
+**Expected Output:**
+```
+========================================
+🤖 Testing GLM-5 Connection...
+========================================
+✅ GLM-5 Connected Successfully!
+========================================
+
+Screen Recording permission status: granted
+✅ Screen Recording permission granted - overlay will work!
+Found 1 display(s)
+Created overlay window for display 1 at position (1020, 80)
+```
 
 ### Quick Test
 1. Run the app: `npm start`
-2. If you have multiple monitors, you'll see an overlay on each screen
-3. Each window is independent - drag one without affecting others
-4. Click the ✕ button to close a specific window (or press ESC)
-5. Close all windows to quit the app
+2. Type a message in the chat input box
+3. Press Enter or click "Send ↵"
+4. Wait for GLM-5 AI response (shows typing indicator)
+5. Response appears as gray message bubble
+6. Conversation maintains context across messages
 
 ---
 
 ## 🧠 How It Works
+
+### GLM-5 Integration Flow
+
+```
+User Message → Renderer Process
+                     ↓
+              Preload Script (IPC)
+                     ↓
+              Main Process (Node.js)
+                     ↓
+              Chat Service (Axios)
+                     ↓
+              Bedrock Mantle API
+                     ↓
+              GLM-5 Model Response
+```
 
 ### Architecture: One Window Per Display
 

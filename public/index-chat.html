@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <title>Chat Overlay</title>
+  
+  <style>
+    /**
+     * Global Reset and Base Styles
+     * Ensures consistent rendering across the overlay window
+     */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    /**
+     * Body and HTML Configuration
+     * Transparent background allows the glassmorphism effect
+     */
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 
+                   Helvetica, Arial, sans-serif;
+    }
+
+    /**
+     * Main Container - Chat Application Design
+     * Modern chat UI with glassmorphism effect
+     */
+    #container {
+      width: 100%;
+      height: 100%;
+      background: rgba(12, 12, 14, 0.92);
+      color: #f0f0f0;
+      border-radius: 16px;
+      padding: 0;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55),
+                  0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /**
+     * Header Section - Draggable Area
+     */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 20px 12px 20px;
+      -webkit-app-region: drag;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    /**
+     * Window Title
+     */
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      color: rgba(255, 255, 255, 0.95);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /**
+     * Close Button
+     */
+    .close-btn {
+      -webkit-app-region: no-drag;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 18px;
+      font-weight: 300;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 69, 69, 0.9);
+      color: #fff;
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(255, 69, 69, 0.4);
+    }
+
+    .close-btn:active {
+      transform: scale(0.96);
+    }
+
+    /**
+     * Chat Messages Container
+     */
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-app-region: no-drag;
+    }
+
+    /**
+     * Custom Scrollbar
+     */
+    .messages-container::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .messages-container::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .messages-container::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 3px;
+    }
+
+    .messages-container::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /**
+     * Individual Message Bubble
+     */
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-wrap: break-word;
+      animation: slideIn 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /**
+     * Sent Message (User)
+     */
+    .message.sent {
+      background: rgba(59, 130, 246, 0.9);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    /**
+     * Received Message (Other)
+     */
+    .message.received {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f0f0f0;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+
+    /**
+     * Message Text
+     */
+    .message-text {
+      word-wrap: break-word;
+    }
+
+    /**
+     * Message Timestamp
+     */
+    .message-time {
+      font-size: 10px;
+      opacity: 0.6;
+      text-align: right;
+    }
+
+    .message.received .message-time {
+      text-align: left;
+    }
+
+    /**
+     * Input Container
+     */
+    .input-container {
+      padding: 12px 20px 18px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: rgba(0, 0, 0, 0.2);
+      -webkit-app-region: no-drag;
+      flex-shrink: 0;
+    }
+
+    /**
+     * Message Input Field
+     */
+    .message-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #f0f0f0;
+      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      resize: none;
+      outline: none;
+      min-height: 38px;
+      max-height: 100px;
+      line-height: 1.4;
+      transition: all 0.2s ease;
+    }
+
+    .message-input:focus {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(59, 130, 246, 0.5);
+    }
+
+    .message-input::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    /**
+     * Send Button
+     */
+    .send-btn {
+      background: rgba(59, 130, 246, 0.9);
+      border: none;
+      border-radius: 12px;
+      height: 38px;
+      min-width: 70px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .send-btn:hover {
+      background: rgba(59, 130, 246, 1);
+      transform: scale(1.02);
+    }
+
+    .send-btn:active {
+      transform: scale(0.98);
+    }
+
+    .send-btn:disabled {
+      background: rgba(59, 130, 246, 0.4);
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /**
+     * Empty State
+     */
+    .empty-state {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 13px;
+      padding: 60px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      opacity: 0.3;
+      margin-bottom: 8px;
+    }
+
+    .empty-state-text {
+      opacity: 0.5;
+    }
+
+    .empty-state-hint {
+      font-size: 11px;
+      opacity: 0.3;
+      margin-top: 4px;
+    }
+
+    /* Ensure buttons and interactive elements are not draggable */
+    button, a, input, textarea {
+      -webkit-app-region: no-drag;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <!-- Chat Header -->
+    <div class="header">
+      <div class="title">
+        <span>🤖</span>
+        <span>Interview Bot</span>
+      </div>
+      <button class="close-btn" id="closeBtn" title="Close Overlay">×</button>
+    </div>
+
+    <!-- Messages Container -->
+    <div class="messages-container" id="messagesContainer">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-state-icon">🤖</div>
+        <div class="empty-state-text">Chat with GLM-5 AI</div>
+        <div class="empty-state-hint">Type a message to start the conversation</div>
+      </div>
+    </div>
+
+    <!-- Input Container -->
+    <div class="input-container">
+      <textarea 
+        class="message-input" 
+        id="messageInput" 
+        placeholder="Type a message..." 
+        rows="1"
+        maxlength="1000"
+      ></textarea>
+      <button class="send-btn" id="sendBtn">
+        Send ↵
+      </button>
+    </div>
+  </div>
+
+  <!-- JavaScript for Chat Functionality -->
+  <script>
+    /**
+     * Message history storage
+     */
+    let messages = [];
+    let messageIdCounter = 0;
+
+    // DOM Elements
+    const messagesContainer = document.getElementById('messagesContainer');
+    const emptyState = document.getElementById('emptyState');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const closeBtn = document.getElementById('closeBtn');
+
+    /**
+     * Initialize the application
+     */
+    function init() {
+      console.log('🤖 Initializing GLM-5 Chat...');
+      
+      try {
+        setupEventListeners();
+        loadMessagesFromStorage();
+        updateEmptyState();
+        focusInput();
+        
+        console.log('✅ Chat initialized successfully');
+        console.log('💡 Type a message and press Enter to chat with GLM-5');
+      } catch (error) {
+        console.error('❌ Initialization error:', error);
+      }
+    }
+
+    /**
+     * Setup all event listeners
+     */
+    function setupEventListeners() {
+      // Send button click
+      sendBtn.addEventListener('click', sendMessage);
+
+      // Close button click
+      closeBtn.addEventListener('click', closeWindow);
+
+      // Enter to send (Shift+Enter for new line)
+      messageInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      // Auto-resize textarea
+      messageInput.addEventListener('input', autoResizeTextarea);
+
+      // Focus input when window gains focus
+      window.addEventListener('focus', focusInput);
+    }
+
+    /**
+     * Auto-resize textarea based on content
+     */
+    function autoResizeTextarea() {
+      messageInput.style.height = 'auto';
+      messageInput.style.height = Math.min(messageInput.scrollHeight, 100) + 'px';
+    }
+
+    /**
+     * Focus the message input
+     */
+    function focusInput() {
+      messageInput.focus();
+    }
+
+    /**
+     * Send a message
+     */
+    async function sendMessage() {
+      console.log('📤 Send message triggered');
+      
+      const text = messageInput.value.trim();
+      console.log(' Message text:', text);
+      
+      if (!text) {
+        console.log('⚠️ Empty message, skipping');
+        return;
+      }
+
+      // Create message object
+      const message = {
+        id: messageIdCounter++,
+        text: text,
+        type: 'sent',
+        timestamp: new Date().toISOString()
+      };
+
+      // Add to messages array
+      messages.push(message);
+
+      // Render message
+      renderMessage(message);
+
+      // Clear input
+      messageInput.value = '';
+      autoResizeTextarea();
+
+      // Save to storage
+      saveMessagesToStorage();
+
+      // Update empty state
+      updateEmptyState();
+
+      // Scroll to bottom
+      scrollToBottom();
+
+      // Send to GLM-5 and get response
+      await getGLMResponse(text);
+    }
+
+    /**
+     * Get response from GLM-5
+     */
+    async function getGLMResponse(userMessage) {
+      console.log('🤖 Calling GLM-5 API...');
+      
+      try {
+        // Show typing indicator
+        showTypingIndicator();
+
+        // Call GLM-5 API through preload
+        const result = await window.overlayAPI.glmChat(userMessage, messages);
+        
+        console.log('✅ GLM-5 response:', result);
+
+        // Remove typing indicator
+        removeTypingIndicator();
+
+        if (result.success) {
+          // Create received message
+          const message = {
+            id: messageIdCounter++,
+            text: result.response,
+            type: 'received',
+            timestamp: new Date().toISOString()
+          };
+
+          messages.push(message);
+          renderMessage(message);
+          saveMessagesToStorage();
+          scrollToBottom();
+        } else {
+          // Show error message
+          console.error('GLM-5 error:', result.error);
+          showErrorMessage(result.error);
+        }
+      } catch (error) {
+        console.error('Failed to get GLM-5 response:', error);
+        removeTypingIndicator();
+        showErrorMessage('Failed to connect to GLM-5');
+      }
+    }
+
+    /**
+     * Show typing indicator
+     */
+    function showTypingIndicator() {
+      const typingDiv = document.createElement('div');
+      typingDiv.className = 'message received typing-indicator';
+      typingDiv.id = 'typing-indicator';
+      typingDiv.innerHTML = '<div class="message-text">🤖 GLM-5 is thinking...</div>';
+      messagesContainer.appendChild(typingDiv);
+      scrollToBottom();
+    }
+
+    /**
+     * Remove typing indicator
+     */
+    function removeTypingIndicator() {
+      const typingIndicator = document.getElementById('typing-indicator');
+      if (typingIndicator) {
+        typingIndicator.remove();
+      }
+    }
+
+    /**
+     * Show error message
+     */
+    function showErrorMessage(errorText) {
+      const message = {
+        id: messageIdCounter++,
+        text: `❌ Error: ${errorText}. Please try again.`,
+        type: 'received',
+        timestamp: new Date().toISOString()
+      };
+
+      messages.push(message);
+      renderMessage(message);
+      saveMessagesToStorage();
+      scrollToBottom();
+    }
+
+    /**
+     * Render a single message
+     */
+    function renderMessage(message) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${message.type}`;
+      messageDiv.id = `message-${message.id}`;
+
+      const time = new Date(message.timestamp);
+      const timeString = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      messageDiv.innerHTML = `
+        <div class="message-text">${escapeHtml(message.text)}</div>
+        <div class="message-time">${timeString}</div>
+      `;
+
+      messagesContainer.appendChild(messageDiv);
+    }
+
+    /**
+     * Update empty state visibility
+     */
+    function updateEmptyState() {
+      if (messages.length === 0) {
+        emptyState.style.display = 'flex';
+      } else {
+        emptyState.style.display = 'none';
+      }
+    }
+
+    /**
+     * Scroll to bottom of messages container
+     */
+    function scrollToBottom() {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    /**
+     * Escape HTML to prevent XSS
+     */
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    /**
+     * Save messages to localStorage
+     */
+    function saveMessagesToStorage() {
+      try {
+        localStorage.setItem('chatMessages', JSON.stringify(messages));
+        localStorage.setItem('messageIdCounter', messageIdCounter.toString());
+      } catch (error) {
+        console.error('Failed to save messages:', error);
+      }
+    }
+
+    /**
+     * Load messages from localStorage
+     */
+    function loadMessagesFromStorage() {
+      try {
+        const savedMessages = localStorage.getItem('chatMessages');
+        const savedCounter = localStorage.getItem('messageIdCounter');
+
+        if (savedMessages) {
+          messages = JSON.parse(savedMessages);
+          messages.forEach(message => renderMessage(message));
+        }
+
+        if (savedCounter) {
+          messageIdCounter = parseInt(savedCounter, 10);
+        }
+      } catch (error) {
+        console.error('Failed to load messages:', error);
+      }
+    }
+
+    /**
+     * Clear message history
+     */
+    function clearMessages() {
+      messages = [];
+      messageIdCounter = 0;
+      
+      // Clear DOM
+      const messageElements = messagesContainer.querySelectorAll('.message');
+      messageElements.forEach(el => el.remove());
+
+      // Clear storage
+      localStorage.removeItem('chatMessages');
+      localStorage.removeItem('messageIdCounter');
+
+      // Update UI
+      updateEmptyState();
+    }
+
+    /**
+     * Close the window
+     */
+    function closeWindow() {
+      try {
+        if (window.overlayAPI && window.overlayAPI.closeWindow) {
+          window.overlayAPI.closeWindow();
+        } else {
+          window.close();
+        }
+      } catch (error) {
+        console.error('Error closing window:', error);
+        window.close();
+      }
+    }
+
+    // Initialize when DOM is ready
+    document.addEventListener('DOMContentLoaded', init);
+
+    // Expose functions globally for potential future use
+    window.chatApp = {
+      sendMessage,
+      clearMessages,
+      closeWindow
+    };
+  </script>
+</body>
+</html>

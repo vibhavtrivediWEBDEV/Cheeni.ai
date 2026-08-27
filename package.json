@@ -23,6 +23,9 @@
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
   },
+  "dependencies": {
+    "axios": "^1.20.0"
+  },
   "build": {
     "appId": "com.invisible-overlay.app",
     "productName": "Invisible Overlay",

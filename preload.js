@@ -72,5 +72,15 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    */
   closeAll: async () => {
     return await ipcRenderer.invoke('close-all');
+  },
+
+  /**
+   * Send message to GLM-5 and get AI response
+   * @param {string} message - User's message
+   * @param {Array} conversationHistory - Previous messages for context
+   * @returns {Promise<Object>} - Object with success status and response/error
+   */
+  glmChat: async (message, conversationHistory = []) => {
+    return await ipcRenderer.invoke('glm-chat', { message, conversationHistory });
   }
 });
