@@ -71,6 +71,13 @@ function createOverlayWindow(display) {
   win.setAlwaysOnTop(true, 'screen-saver');
 
   /**
+   * Set content protection - Hides window during screen-sharing
+   * This prevents the overlay from being captured by Zoom, Teams, Meet, etc.
+   * Works on Windows and macOS
+   */
+  win.setContentProtection(true);
+
+  /**
    * macOS: EXTREME always-on-top for full-screen apps
    */
   if (process.platform === 'darwin') {

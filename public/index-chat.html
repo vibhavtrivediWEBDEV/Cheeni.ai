@@ -487,8 +487,16 @@
         // Show typing indicator
         showTypingIndicator();
 
+        // Convert messages to API format: {role: 'user'|'assistant', content: '...'}
+        const conversationHistory = messages
+          .filter(msg => msg.type === 'sent' || msg.type === 'received')
+          .map(msg => ({
+            role: msg.type === 'sent' ? 'user' : 'assistant',
+            content: msg.text
+          }));
+
         // Call GLM-5 API through preload
-        const result = await window.overlayAPI.glmChat(userMessage, messages);
+        const result = await window.overlayAPI.glmChat(userMessage, conversationHistory);
         
         console.log('✅ GLM-5 response:', result);
 

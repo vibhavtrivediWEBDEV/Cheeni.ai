@@ -342,9 +342,15 @@ pkill -9 -f "Invisible Overlay"
 **Cause:** Each display has its own coordinate origin  
 **Solution:** Use `display.bounds.x + offsetX` for absolute positioning
 
-### Gotcha 4: Content Protection Conflict
-**Issue:** `setContentProtection(true)` conflicts with overlay visibility  
-**Solution:** Do NOT use `setContentProtection(true)` on macOS - it's Windows-only feature
+### Gotcha 4: Content Protection Works on Both Platforms
+**Issue:** Documentation said `setContentProtection(true)` is Windows-only  
+**Fact:** Works on both macOS and Windows to hide window during screen-sharing  
+**Solution:** Use `setContentProtection(true)` on both platforms for privacy
+
+```javascript
+// Add after window creation
+win.setContentProtection(true);
+```
 
 ---
 

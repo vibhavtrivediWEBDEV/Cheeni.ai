@@ -25,14 +25,28 @@ async function chatWithGLM(userMessage, conversationHistory = []) {
     }
 
     // Prepare messages with conversation history
+    // Validate and filter conversation history to ensure correct format
+    const validatedHistory = conversationHistory.filter(msg => {
+      if (!msg || typeof msg !== 'object') {
+        console.warn('⚠️ Invalid message in history:', msg);
+        return false;
+      }
+      if (!msg.role || !msg.content) {
+        console.warn('⚠️ Message missing role/content:', msg);
+        return false;
+      }
+      return true;
+    });
+
     const messages = [
-      ...conversationHistory,
+      ...validatedHistory,
       { role: 'user', content: userMessage }
     ];
 
     console.log('🤖 Sending request to GLM-5...');
     console.log('📝 Message:', userMessage);
     console.log('📚 History length:', conversationHistory.length);
+    console.log('💬 Full messages array:', JSON.stringify(messages, null, 2));
 
     // Call Bedrock Mantle API
     const response = await axios.post(
@@ -69,12 +83,18 @@ async function chatWithGLM(userMessage, conversationHistory = []) {
       const status = error.response.status;
       const data = error.response.data;
       
+      console.error('📡 Status:', status);
+      console.error('📄 Response data:', JSON.stringify(data, null, 2));
+      
       if (status === 401) {
         throw new Error('Invalid API key. Please check your BEDROCK_MANTLE_API_KEY in .env file.');
       } else if (status === 429) {
         throw new Error('Rate limit exceeded. Please wait a moment and try again.');
+      } else if (status === 400) {
+        const errorMsg = data.error?.message || data.message || JSON.stringify(data);
+        throw new Error(`Bad Request (400): ${errorMsg}`);
       } else {
-        throw new Error(`API Error (${status}): ${data.error || 'Unknown error'}`);
+        throw new Error(`API Error (${status}): ${JSON.stringify(data)}`);
       }
     } else if (error.code === 'ECONNABORTED') {
       throw new Error('Request timeout. Please check your internet connection and try again.');
