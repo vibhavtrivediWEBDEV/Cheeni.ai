@@ -4,8 +4,16 @@
  * Each screen gets its own independent overlay window
  */
 
-const { app, BrowserWindow, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
+
+/**
+ * CRITICAL: Hide from Dock to make overlay visible on fullscreen Spaces
+ * Without this, macOS won't allow regular Dock apps to render over exclusive fullscreen Spaces
+ */
+if (process.platform === 'darwin') {
+  app.dock.hide();
+}
 
 // Store all overlay windows (one per display)
 const overlayWindows = new Map(); // Map<displayId, BrowserWindow>
@@ -287,11 +295,59 @@ function setupIPCHandlers() {
 }
 
 /**
+ * Check and request Screen Recording permission (macOS Sonoma+)
+ * Required for overlay to appear over fullscreen apps AND screen-sharing
+ * Without this, WindowServer blocks compositing on fullscreen Spaces
+ */
+async function ensureScreenRecordingPermission() {
+  if (process.platform !== 'darwin') return true;
+
+  const status = systemPreferences.getMediaAccessStatus('screen');
+  console.log('Screen Recording permission status:', status);
+
+  if (status !== 'granted') {
+    console.log('⚠️ Screen Recording permission NOT granted - requesting...');
+
+    // Trigger macOS permission popup by attempting to capture screen
+    try {
+      await desktopCapturer.getSources({ 
+        types: ['screen'], 
+        thumbnailSize: { width: 1, height: 1 } 
+      });
+    } catch (e) {
+      console.log('Permission prompt triggered:', e.message);
+    }
+
+    // Open System Settings > Privacy & Security > Screen Recording
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+
+    console.log('⚠️ GRANT Screen Recording permission, then RESTART the app!');
+    console.log('⚠️ Overlay will ONLY work after permission + restart!');
+    
+    return false;
+  }
+  
+  console.log('✅ Screen Recording permission granted - overlay will work!');
+  return true;
+}
+
+/**
  * App Lifecycle Events
  */
 
 // Create windows when Electron is ready
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Check Screen Recording permission FIRST (macOS Sonoma+)
+  const hasPermission = await ensureScreenRecordingPermission();
+  
+  if (!hasPermission) {
+    console.log('----------------------------------------');
+    console.log('ACTION REQUIRED:');
+    console.log('1. Grant Screen Recording permission');
+    console.log('2. Restart this app');
+    console.log('----------------------------------------');
+  }
+  
   // Setup display event handlers first
   setupDisplayEventHandlers();
   

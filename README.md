@@ -205,6 +205,10 @@ Built files will be saved in the `dist/` directory.
 - Works best with macOS 10.15+
 - **Excellent Spaces support**
 - Window visible across all Desktops and full-screen apps
+- **Screen Recording permission REQUIRED (macOS Sonoma+)**
+- **App hides from Dock** (accessory-style app)
+- **Works over fullscreen Zoom/Meet/Chrome**
+- **Visible during screen-sharing**
 
 ### Linux ⚠️ (Limited)
 - Screen share protection depends on compositor
@@ -288,6 +292,25 @@ win.webContents.openDevTools({ mode: 'detach' });
 
 ## 🔧 Troubleshooting
 
+### macOS: Overlay not appearing over fullscreen apps
+**REQUIRED STEPS:**
+1. Grant **Screen Recording permission** when prompted
+2. **Restart the app** after granting permission (macOS requirement)
+3. Verify: App icon should NOT appear in Dock
+4. Test: Open Zoom/Meet in fullscreen - overlay should be visible
+
+**Permission Check:**
+```bash
+# Run app and check console output
+npm start
+# Should show: "Screen Recording permission status: granted"
+```
+
+**Manual Permission Grant:**
+- System Settings → Privacy & Security → Screen Recording
+- Find "Invisible Overlay" and enable it
+- **Restart the app**
+
 ### Windows don't appear
 - Check if Electron is installed: `npm install`
 - Check console for errors: uncomment DevTools in `main.js`
@@ -314,6 +337,27 @@ win.webContents.openDevTools({ mode: 'detach' });
 ### Window disappears when monitor disconnects
 - This is expected behavior - the window for that monitor is automatically closed
 - Other windows on remaining monitors stay open
+
+### App keeps restarting after quitting (macOS)
+**Cause:** Registered as Launch Agent
+**Solution:**
+```bash
+# Check for launch agent
+launchctl list | grep invisible
+
+# Remove it
+launchctl remove application.com.invisible-overlay.app.XXXXXX
+
+# Kill processes
+pkill -9 -f "Invisible Overlay"
+```
+
+### macOS: Permission popup not appearing
+**Manual trigger:**
+- System Settings → Privacy & Security → Screen Recording
+- Click the + button
+- Navigate to Applications → Invisible Overlay
+- Add it and restart the app
 
 ---
 
