@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https:;">
+    <title>Cheeni.ai - Speech to Text + GLM Chat</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            color: #e5e5e5;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #cheeni-container {
+            width: 100vw;
+            height: 100vh;
+            background: rgba(12, 12, 14, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Control Bar */
+        #control-bar {
+            height: 48px;
+            background: rgba(20, 20, 24, 0.8);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            -webkit-app-region: drag;
+        }
+
+        .control-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #555;
+            transition: all 0.3s;
+        }
+
+        .indicator.active {
+            background: #4CAF50;
+            box-shadow: 0 0 12px rgba(76, 175, 80, 0.8);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 8px;
+            -webkit-app-region: no-drag;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #e5e5e5;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn.primary {
+            background: rgba(74, 144, 226, 0.2);
+            border-color: rgba(74, 144, 226, 0.4);
+        }
+
+        .btn.primary:hover {
+            background: rgba(74, 144, 226, 0.3);
+        }
+
+        .btn.danger {
+            background: rgba(244, 67, 54, 0.1);
+            border-color: rgba(244, 67, 54, 0.3);
+            color: #f44336;
+        }
+
+        /* Main Content Area */
+        #main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Status Bar */
+        #status-bar {
+            padding: 8px 16px;
+            background: rgba(20, 20, 24, 0.5);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #888;
+        }
+
+        .status-dot.connected {
+            background: #4CAF50;
+        }
+
+        .status-dot.error {
+            background: #f44336;
+        }
+
+        /* Chat Area */
+        #chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            background: rgba(30, 30, 35, 0.4);
+            border-left: 3px solid #4A90E2;
+        }
+
+        .message.user {
+            border-left-color: #4CAF50;
+        }
+
+        .message-header {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            color: #888;
+        }
+
+        .message-text {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #d5d5d5;
+        }
+
+        .message-meta {
+            font-size: 10px;
+            color: #666;
+            margin-top: 6px;
+        }
+
+        /* Input Area */
+        #input-area {
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 16px;
+            background: rgba(20, 20, 24, 0.5);
+        }
+
+        #input-container {
+            display: flex;
+            gap: 8px;
+        }
+
+        #message-input {
+            flex: 1;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #e5e5e5;
+            font-size: 13px;
+            outline: none;
+        }
+
+        #message-input:focus {
+            border-color: rgba(74, 144, 226, 0.5);
+        }
+
+        /* Error Banner */
+        .error-banner {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid rgba(244, 67, 54, 0.3);
+            border-radius: 6px;
+            padding: 12px;
+            margin: 12px 16px;
+            color: #f44336;
+            font-size: 12px;
+            display: none;
+        }
+
+        .error-banner.visible {
+            display: block;
+        }
+
+        /* Scrollbar */
+        #chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div id="cheeni-container">
+        <!-- Control Bar -->
+        <div id="control-bar">
+            <div class="control-left">
+                <div class="indicator" id="mic-indicator"></div>
+                <span id="mic-status" style="font-size: 11px; color: #888;">🎙 Ready</span>
+            </div>
+            
+            <div class="control-buttons">
+                <button class="btn primary" id="btn-mic">🎙 Start Mic</button>
+                <button class="btn" id="btn-clear">Clear</button>
+                <button class="btn" id="btn-close">✕</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div id="main-content">
+            <!-- Status Bar -->
+            <div id="status-bar">
+                <div class="status-item">
+                    <span>STT:</span>
+                    <div class="status-dot" id="stt-status"></div>
+                    <span id="stt-status-text">Ready</span>
+                </div>
+                <div class="status-item">
+                    <span>GLM-5:</span>
+                    <div class="status-dot" id="glm-status"></div>
+                    <span id="glm-status-text">Ready</span>
+                </div>
+            </div>
+
+            <!-- Error Banner -->
+            <div class="error-banner" id="error-banner"></div>
+
+            <!-- Chat Container -->
+            <div id="chat-container">
+                <div id="chat-messages"></div>
+
+                <!-- Input Area -->
+                <div id="input-area">
+                    <div id="input-container">
+                        <input type="text" id="message-input" placeholder="Type a message... (Speech will auto-send to GLM-5)">
+                        <button class="btn primary" id="btn-send">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Response Parser and Code Viewer -->
+    <script src="response-parser.js"></script>
+    <script src="code-viewer.js"></script>
+
+    <script>
+        /**
+         * Cheeni.ai - Speech to Text + GLM Chat (NO TTS)
+         * Uses system Speech Recognition only
+         */
+
+        // Configuration
+        const CONFIG = {
+            MAX_ERRORS: 2  // Stop auto-restart after 2 errors
+        };
+
+        // State
+        const state = {
+            conversationHistory: [],
+            speechSupported: false,
+            recognition: null,
+            isListening: false,
+            errorCount: 0,
+            partialTranscript: ''
+        };
+
+        // DOM Elements
+        const elements = {
+            micIndicator: document.getElementById('mic-indicator'),
+            micStatus: document.getElementById('mic-status'),
+            sttStatus: document.getElementById('stt-status'),
+            sttStatusText: document.getElementById('stt-status-text'),
+            glmStatus: document.getElementById('glm-status'),
+            glmStatusText: document.getElementById('glm-status-text'),
+            errorBanner: document.getElementById('error-banner'),
+            chatMessages: document.getElementById('chat-messages'),
+            messageInput: document.getElementById('message-input'),
+            btnMic: document.getElementById('btn-mic'),
+            btnSend: document.getElementById('btn-send'),
+            btnClear: document.getElementById('btn-clear'),
+            btnClose: document.getElementById('btn-close')
+        };
+
+        /**
+         * Initialize Speech Recognition (STT only)
+         */
+        function initializeSpeech() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                console.warn('⚠️ Speech recognition not supported');
+                elements.sttStatusText.textContent = 'Not Supported';
+                elements.sttStatus.classList.add('error');
+                return false;
+            }
+
+            state.recognition = new SpeechRecognition();
+            state.recognition.continuous = false;  // Changed from true - prevents endless network error loops
+            state.recognition.interimResults = true;
+            state.recognition.maxAlternatives = 1;
+            state.recognition.lang = 'en-US';
+
+            // Result handler
+            state.recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                // Show partial
+                if (interimTranscript) {
+                    state.partialTranscript = interimTranscript;
+                    updateMicStatus('LISTENING', 'active');
+                }
+
+                // Send final transcript to GLM
+                if (finalTranscript) {
+                    addMessage('user', finalTranscript, 'speech');
+                    sendToGLM(finalTranscript);
+                    state.partialTranscript = '';
+                    state.errorCount = 0; // Reset error count on success
+                }
+            };
+
+            // Error handler
+            state.recognition.onerror = (event) => {
+                console.error('Speech recognition error:', event.error);
+                state.errorCount++;
+
+                switch (event.error) {
+                    case 'network':
+                        showError('Electron macOS limitation: Web Speech API requires Google servers. Use text input or integrate Whisper STT for production.');
+                        break;
+
+                    case 'not-allowed':
+                    case 'service-not-allowed':
+                        showError('Microphone permission required. Please allow microphone access.');
+                        stopListening();
+                        elements.btnMic.textContent = '🎙 Retry';
+                        return;
+
+                    case 'no-speech':
+                        // Normal — user simply didn't speak
+                        break;
+
+                    case 'aborted':
+                        // Ignore intentional stops
+                        break;
+
+                    default:
+                        showError(`Speech recognition error: ${event.error}`);
+                }
+
+                // Stop after too many consecutive errors
+                if (state.errorCount >= CONFIG.MAX_ERRORS) {
+                    stopListening();
+                    elements.btnMic.textContent = '🎙 Retry';
+                    state.errorCount = 0;
+                }
+            };
+
+            // End handler - Fixed to prevent network error restart loops
+            state.recognition.onend = () => {
+                console.log('Speech recognition ended');
+                
+                // If we were intentionally stopped, do nothing
+                if (!state.isListening) {
+                    return;
+                }
+                
+                // Don't continuously restart after network errors
+                if (state.errorCount > 0) {
+                    console.log('⚠️ Speech recognition stopped due to error. Use text input or retry.');
+                    stopListening();
+                    elements.btnMic.textContent = '🎙 Retry';
+                    return;
+                }
+                
+                // Restart only if listening and no errors
+                try {
+                    state.recognition.start();
+                } catch (error) {
+                    console.error('Restart failed:', error);
+                    stopListening();
+                }
+            };
+
+            state.speechSupported = true;
+            elements.sttStatus.classList.add('connected');
+            elements.sttStatusText.textContent = 'Ready';
+            console.log('✅ Speech recognition initialized');
+            return true;
+        }
+
+        /**
+         * Start listening
+         */
+        async function startListening() {
+            if (!state.speechSupported) {
+                showError('Speech recognition not supported on this system.');
+                return;
+            }
+
+            try {
+                state.isListening = true;
+                state.errorCount = 0;
+                await state.recognition.start();
+                updateMicStatus('LISTENING', 'active');
+                elements.btnMic.textContent = '🔴 Stop';
+                elements.btnMic.classList.add('danger');
+                elements.errorBanner.classList.remove('visible');
+            } catch (error) {
+                console.error('Failed to start microphone:', error);
+                showError('Failed to start microphone: ' + error.message);
+                state.isListening = false;
+            }
+        }
+
+        /**
+         * Stop listening
+         */
+        function stopListening() {
+            // Set flag first to prevent auto-restart
+            state.isListening = false;
+            
+            if (state.recognition) {
+                try {
+                    state.recognition.stop();
+                } catch (error) {
+                    // Ignore errors if already stopped
+                }
+            }
+            
+            updateMicStatus('IDLE', '');
+            elements.btnMic.textContent = '🎙 Start Mic';
+            elements.btnMic.classList.remove('danger');
+        }
+
+        /**
+         * Update mic status
+         */
+        function updateMicStatus(status, indicatorClass) {
+            elements.micStatus.textContent = `🎙 ${status}`;
+            elements.micIndicator.classList.remove('active');
+            if (indicatorClass) {
+                elements.micIndicator.classList.add(indicatorClass);
+            }
+        }
+
+        /**
+         * Send message to GLM-5 via IPC bridge
+         */
+        async function sendToGLM(message) {
+            // Add to history
+            state.conversationHistory.push({
+                role: 'user',
+                content: message
+            });
+
+            elements.glmStatusText.textContent = 'Thinking...';
+            elements.glmStatus.classList.remove('connected');
+
+            try {
+                // Use IPC bridge
+                const result = await window.overlayAPI.glmChat(message, state.conversationHistory);
+
+                if (!result.success) {
+                    throw new Error(result.error || 'Unknown error');
+                }
+
+                const assistantMessage = result.response;
+
+                // Add assistant response
+                state.conversationHistory.push({
+                    role: 'assistant',
+                    content: assistantMessage
+                });
+
+                addMessage('assistant', assistantMessage, 'text');
+                
+                elements.glmStatus.classList.add('connected');
+                elements.glmStatusText.textContent = 'Ready';
+                elements.errorBanner.classList.remove('visible');
+
+            } catch (error) {
+                console.error('GLM API error:', error);
+                showError('Failed to connect to GLM-5: ' + error.message);
+                elements.glmStatus.classList.add('error');
+                elements.glmStatusText.textContent = 'Error';
+            }
+        }
+
+        /**
+         * Add message to chat
+         */
+        function addMessage(role, content, inputType) {
+            const timestamp = new Date().toLocaleTimeString();
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'message-header';
+            headerDiv.textContent = `${role === 'user' ? '👤 YOU' : '🤖 CHEENI'} (${inputType})`;
+            
+            const textDiv = document.createElement('div');
+            textDiv.className = 'message-text';
+            
+            // Parse and render response
+            if (role === 'assistant' && window.ResponseParser) {
+                renderParsedResponse(textDiv, content);
+            } else {
+                textDiv.innerHTML = escapeHtml(content);
+            }
+            
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'message-meta';
+            metaDiv.textContent = timestamp;
+            
+            messageDiv.appendChild(headerDiv);
+            messageDiv.appendChild(textDiv);
+            messageDiv.appendChild(metaDiv);
+            
+            elements.chatMessages.appendChild(messageDiv);
+            elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+        }
+
+        /**
+         * Code viewer instance
+         */
+        let codeViewer = null;
+        
+        /**
+         * Initialize code viewer
+         */
+        function initCodeViewer() {
+            if (window.CodeViewer && !codeViewer) {
+                codeViewer = new window.CodeViewer();
+                console.log('✅ Code Viewer initialized');
+            }
+        }
+
+        /**
+         * Render parsed AI response
+         */
+        function renderParsedResponse(container, responseText) {
+            if (!window.ResponseParser) {
+                container.textContent = responseText;
+                return;
+            }
+
+            initCodeViewer();
+
+            const blocks = window.ResponseParser.parseAIResponse(responseText);
+            
+            blocks.forEach(block => {
+                if (block.type === 'text') {
+                    const textDiv = document.createElement('div');
+                    textDiv.innerHTML = window.ResponseParser.processMarkdown(block.content);
+                    container.appendChild(textDiv);
+                } else if (block.type === 'code') {
+                    if (codeViewer) {
+                        const codeViewerEl = codeViewer.render(
+                            block.content,
+                            block.language,
+                            block.incomplete
+                        );
+                        container.appendChild(codeViewerEl);
+                    } else {
+                        const pre = document.createElement('pre');
+                        const code = document.createElement('code');
+                        code.textContent = block.content;
+                        pre.appendChild(code);
+                        container.appendChild(pre);
+                    }
+                }
+            });
+        }
+
+        /**
+         * Show error
+         */
+        function showError(message) {
+            elements.errorBanner.textContent = message;
+            elements.errorBanner.classList.add('visible');
+            setTimeout(() => {
+                elements.errorBanner.classList.remove('visible');
+            }, 5000);
+        }
+
+        /**
+         * Escape HTML
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Event Listeners
+         */
+        elements.btnMic.addEventListener('click', () => {
+            if (state.isListening) {
+                stopListening();
+            } else {
+                state.errorCount = 0;
+                elements.errorBanner.classList.remove('visible');
+                startListening();
+                elements.btnMic.textContent = '🔴 Stop';
+                elements.btnMic.classList.add('danger');
+            }
+        });
+
+        elements.btnSend.addEventListener('click', () => {
+            const message = elements.messageInput.value.trim();
+            if (message) {
+                addMessage('user', message, 'text');
+                sendToGLM(message);
+                elements.messageInput.value = '';
+            }
+        });
+
+        elements.messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                elements.btnSend.click();
+            }
+        });
+
+        elements.btnClear.addEventListener('click', () => {
+            elements.chatMessages.innerHTML = '';
+            state.conversationHistory = [];
+            console.log('🧹 Chat cleared');
+        });
+
+        elements.btnClose.addEventListener('click', () => {
+            window.close();
+        });
+
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                window.close();
+            }
+        });
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            console.log('🤖 Initializing Cheeni STT + GLM (NO TTS)...');
+            initializeSpeech();
+            
+            // Test GLM connection
+            elements.glmStatusText.textContent = 'Testing...';
+            sendToGLM('Hello, can you hear me?')
+                .then(() => {
+                    console.log('✅ GLM-5 connected');
+                    state.conversationHistory = [];
+                    elements.chatMessages.innerHTML = '';
+                })
+                .catch(err => {
+                    console.error('GLM test failed:', err);
+                });
+        });
+    </script>
+</body>
+</html>

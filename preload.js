@@ -82,5 +82,14 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    */
   glmChat: async (message, conversationHistory = []) => {
     return await ipcRenderer.invoke('glm-chat', { message, conversationHistory });
+  },
+
+  /**
+   * Capture screenshot of current display
+   * @param {number} displayId - Optional display ID (uses current window's display if not provided)
+   * @returns {Promise<Object>} - Object with success status and imageData/error
+   */
+  captureScreenshot: async (displayId = null) => {
+    return await ipcRenderer.invoke('capture-screenshot', displayId);
   }
 });

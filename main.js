@@ -7,6 +7,7 @@
 const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
 const { chatWithGLM, testConnection } = require('./chat-service');
+const { captureDisplay, captureAllDisplays } = require('./src/services/screenshotService');
 
 /**
  * CRITICAL: Hide from Dock to make overlay visible on fullscreen Spaces
@@ -29,10 +30,10 @@ function createOverlayWindow(display) {
   
   /**
    * Calculate window position (top-right corner of the display)
-   * Chat UI requires more height for message input area
+   * Compact Cheeni UI
    */
   const windowWidth = 420;
-  const windowHeight = 550; // Increased height for chat UI
+  const windowHeight = 480; // Compact size
   const paddingX = 30; // Padding from right edge
   const paddingY = 80; // Padding from top edge
   
@@ -67,15 +68,9 @@ function createOverlayWindow(display) {
 
   /**
    * Set the strongest always-on-top level
+   * Ensures Cheeni stays above normal applications (browsers, Zoom, Meet, VS Code, etc.)
    */
   win.setAlwaysOnTop(true, 'screen-saver');
-
-  /**
-   * Set content protection - Hides window during screen-sharing
-   * This prevents the overlay from being captured by Zoom, Teams, Meet, etc.
-   * Works on Windows and macOS
-   */
-  win.setContentProtection(true);
 
   /**
    * macOS: EXTREME always-on-top for full-screen apps
@@ -100,9 +95,9 @@ function createOverlayWindow(display) {
   }
 
   /**
-   * Load the chat overlay UI
+   * Load the STT-only UI (no TTS)
    */
-  win.loadFile(path.join(__dirname, 'public', 'index-chat.html'));
+  win.loadFile(path.join(__dirname, 'public', 'index-stt-only.html'));
 
   /**
    * Instant re-assertion on blur — ALL platforms, not just macOS
@@ -313,6 +308,31 @@ function setupIPCHandlers() {
       return { success: true, response };
     } catch (error) {
       console.error('GLM-5 chat error:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  /**
+   * Screenshot Handler
+   * Captures screenshot of specific display or current display
+   */
+  ipcMain.handle('capture-screenshot', async (event, displayId) => {
+    try {
+      // If no displayId provided, get the display for this window
+      if (!displayId) {
+        const win = BrowserWindow.fromWebContents(event.sender);
+        for (const [id, window] of overlayWindows) {
+          if (window === win) {
+            displayId = id;
+            break;
+          }
+        }
+      }
+
+      const imageData = await captureDisplay(displayId);
+      return { success: true, imageData };
+    } catch (error) {
+      console.error('Screenshot error:', error.message);
       return { success: false, error: error.message };
     }
   });

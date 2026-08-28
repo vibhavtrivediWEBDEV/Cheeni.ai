@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THIRD EYE - AI that stays with you</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #00D4FF;
+            --secondary: #7B2CBF;
+            --accent: #E040FB;
+            --dark: #0A0A0F;
+            --darker: #050508;
+            --gray: #8892B0;
+            --light: #E6F1FF;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--darker);
+            color: var(--light);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            padding: 1.5rem 4rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(5, 5, 8, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 3rem;
+            align-items: center;
+        }
+
+        .nav-links a {
+            color: var(--gray);
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--light);
+        }
+
+        .nav-cta {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 0.75rem 1.75rem;
+            border-radius: 50px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .nav-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 8rem 2rem 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 800px;
+            background: radial-gradient(circle, rgba(0, 212, 255, 0.15) 0%, transparent 70%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            padding: 0.5rem 1.25rem;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            color: var(--primary);
+            margin-bottom: 2rem;
+            animation: fadeInDown 1s ease;
+        }
+
+        .hero-badge::before {
+            content: '✦';
+            font-size: 1rem;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero h1 {
+            font-size: 5rem;
+            font-weight: 900;
+            margin-bottom: 1.5rem;
+            line-height: 1.1;
+            animation: fadeIn 1s ease 0.2s both;
+        }
+
+        .hero h1 span {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hero-subtitle {
+            font-size: 1.5rem;
+            color: var(--gray);
+            margin-bottom: 1rem;
+            animation: fadeIn 1s ease 0.4s both;
+        }
+
+        .hero-tagline {
+            font-size: 1.25rem;
+            color: var(--gray);
+            opacity: 0.7;
+            margin-bottom: 3rem;
+            animation: fadeIn 1s ease 0.6s both;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            animation: fadeIn 1s ease 0.8s both;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 1.25rem 3rem;
+            border-radius: 60px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 40px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 1.25rem 3rem;
+            border-radius: 60px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .hero-platforms {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            margin-top: 3rem;
+            color: var(--gray);
+            font-size: 0.9rem;
+            animation: fadeIn 1s ease 1s both;
+        }
+
+        .hero-platforms span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Demo Section */
+        .demo-section {
+            padding: 6rem 2rem;
+            text-align: center;
+        }
+
+        .demo-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .desktop-mockup {
+            background: var(--dark);
+            border-radius: 20px;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 50px 100px rgba(0, 0, 0, 0.5);
+        }
+
+        .mockup-header {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .mockup-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .mockup-dot.red { background: #FF5F56; }
+        .mockup-dot.yellow { background: #FFBD2E; }
+        .mockup-dot.green { background: #27C93F; }
+
+        .mockup-content {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            min-height: 400px;
+        }
+
+        .mockup-app {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            padding: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .mockup-app-header {
+            display: flex;
+            gap: 0.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .mockup-app-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .overlay-window {
+            position: absolute;
+            right: 3rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 380px;
+            background: rgba(12, 12, 14, 0.95);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            50% { transform: translateY(calc(-50% - 10px)) translateX(0); }
+        }
+
+        .overlay-header {
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .overlay-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .overlay-close {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+        }
+
+        .overlay-content {
+            padding: 1rem;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .chat-message {
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-message.user {
+            align-items: flex-end;
+        }
+
+        .chat-message.ai {
+            align-items: flex-start;
+        }
+
+        .chat-bubble {
+            max-width: 85%;
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+        }
+
+        .chat-message.user .chat-bubble {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        .chat-message.ai .chat-bubble {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-input-area {
+            padding: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .chat-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.75rem;
+            color: white;
+            font-size: 0.85rem;
+            font-family: inherit;
+        }
+
+        .chat-input::placeholder {
+            color: var(--gray);
+        }
+
+        /* Features Section */
+        .features {
+            padding: 8rem 2rem;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 5rem;
+        }
+
+        .section-header h2 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+        }
+
+        .section-header p {
+            font-size: 1.25rem;
+            color: var(--gray);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .features-grid {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+
+        .feature-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 2.5rem;
+            transition: all 0.4s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .feature-card:hover::before {
+            opacity: 1;
+        }
+
+        .feature-card:hover {
+            background: rgba(255, 255, 255, 0.04);
+            transform: translateY(-5px);
+            border-color: rgba(0, 212, 255, 0.2);
+        }
+
+        .feature-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(123, 44, 191, 0.1));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+
+        .feature-card p {
+            color: var(--gray);
+            line-height: 1.7;
+        }
+
+        /* Compatibility Section */
+        .compatibility {
+            padding: 8rem 2rem;
+            background: var(--dark);
+        }
+
+        .compat-logos {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 3rem;
+            margin: 4rem 0;
+            max-width: 1200px;
+            margin: 4rem auto;
+        }
+
+        .compat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            opacity: 0.6;
+            transition: all 0.3s;
+        }
+
+        .compat-item:hover {
+            opacity: 1;
+            transform: translateY(-5px);
+        }
+
+        .compat-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .compat-name {
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        /* Privacy Section */
+        .privacy {
+            padding: 8rem 2rem;
+        }
+
+        .privacy-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .privacy-visual {
+            position: relative;
+        }
+
+        .privacy-window {
+            background: var(--dark);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .privacy-header {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .privacy-screen {
+            padding: 2rem;
+            min-height: 300px;
+        }
+
+        .screen-label {
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .screen-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .screen-app {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 1rem;
+            font-size: 0.85rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .screen-overlay {
+            position: absolute;
+            right: 2rem;
+            bottom: 15rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 0.75rem 1.25rem;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            opacity: 0.8;
+        }
+
+        .privacy-text h3 {
+            font-size: 2.5rem;
+            margin-bottom: 1.5rem;
+            font-weight: 800;
+        }
+
+        .privacy-text p {
+            color: var(--gray);
+            margin-bottom: 1.5rem;
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+
+        .privacy-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .privacy-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            padding: 0.75rem 1.25rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+        }
+
+        /* Pricing Section */
+        .pricing {
+            padding: 8rem 2rem;
+            background: var(--dark);
+        }
+
+        .pricing-grid {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+
+        .pricing-card {
+            background: var(--darker);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 3rem;
+            position: relative;
+            transition: all 0.4s;
+        }
+
+        .pricing-card:hover {
+            border-color: rgba(0, 212, 255, 0.3);
+            transform: translateY(-10px);
+        }
+
+        .pricing-card.featured {
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1), rgba(123, 44, 191, 0.1));
+            border-color: var(--primary);
+            transform: scale(1.05);
+        }
+
+        .pricing-card.featured:hover {
+            transform: scale(1.05) translateY(-10px);
+        }
+
+        .pricing-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 0.5rem 1.5rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .pricing-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .pricing-desc {
+            color: var(--gray);
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+
+        .pricing-price {
+            margin-bottom: 2rem;
+        }
+
+        .price-amount {
+            font-size: 4rem;
+            font-weight: 900;
+            letter-spacing: -2px;
+        }
+
+        .price-period {
+            color: var(--gray);
+            font-size: 1rem;
+        }
+
+        .pricing-features {
+            list-style: none;
+            margin-bottom: 2rem;
+        }
+
+        .pricing-features li {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            color: var(--gray);
+        }
+
+        .pricing-features li::before {
+            content: '✓';
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .pricing-btn {
+            width: 100%;
+            text-align: center;
+            padding: 1rem;
+            border-radius: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            display: block;
+            transition: all 0.3s;
+        }
+
+        .pricing-card.featured .pricing-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+
+        .pricing-card:not(.featured) .pricing-btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .pricing-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2);
+        }
+
+        /* Comparison Table */
+        .comparison {
+            padding: 8rem 2rem;
+        }
+
+        .comparison-table {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--dark);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .comparison-header {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            padding: 1.5rem 2rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-weight: 700;
+        }
+
+        .comparison-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            padding: 1.25rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            align-items: center;
+        }
+
+        .comparison-row:last-child {
+            border-bottom: none;
+        }
+
+        .comparison-row:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .check {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .cross {
+            color: #444;
+        }
+
+        .third-eye-col {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* CTA Section */
+        .cta-section {
+            padding: 8rem 2rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .cta-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at center, rgba(0, 212, 255, 0.1) 0%, transparent 70%);
+        }
+
+        .cta-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-section h2 {
+            font-size: 4rem;
+            font-weight: 900;
+            margin-bottom: 1.5rem;
+        }
+
+        .cta-section p {
+            font-size: 1.5rem;
+            color: var(--gray);
+            margin-bottom: 3rem;
+            max-width: 600px;
+            margin: 0 auto 3rem;
+        }
+
+        /* Footer */
+        footer {
+            padding: 4rem 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 3rem;
+        }
+
+        .footer-brand {
+            font-size: 1.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+        }
+
+        .footer-section h4 {
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .footer-section a {
+            display: block;
+            color: var(--gray);
+            text-decoration: none;
+            margin-bottom: 0.75rem;
+            transition: color 0.3s;
+        }
+
+        .footer-section a:hover {
+            color: var(--light);
+        }
+
+        .footer-bottom {
+            max-width: 1200px;
+            margin: 3rem auto 0;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            text-align: center;
+            color: var(--gray);
+            font-size: 0.85rem;
+        }
+
+        /* Animations */
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-on-scroll {
+            opacity: 0;
+        }
+
+        .animate-on-scroll.visible {
+            animation: slideUp 0.8s ease forwards;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav {
+                padding: 1rem 1.5rem;
+            }
+
+            .nav-links {
+                gap: 1.5rem;
+            }
+
+            .nav-links a:not(.nav-cta) {
+                display: none;
+            }
+
+            .hero h1 {
+                font-size: 3rem;
+            }
+
+            .hero-subtitle {
+                font-size: 1.25rem;
+            }
+
+            .hero-cta {
+                flex-direction: column;
+            }
+
+            .privacy-content {
+                grid-template-columns: 1fr;
+            }
+
+            .section-header h2 {
+                font-size: 2.5rem;
+            }
+
+            .cta-section h2 {
+                font-size: 2.5rem;
+            }
+
+            .comparison-header,
+            .comparison-row {
+                grid-template-columns: 1.5fr 1fr 1fr 1fr;
+                font-size: 0.85rem;
+                padding: 1rem;
+            }
+
+            .mockup-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <div class="logo">THIRD EYE</div>
+        <div class="nav-links">
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#privacy">Privacy</a>
+            <a href="#download" class="nav-cta">Download</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-badge">AI Desktop Assistant</div>
+        <h1><span>THIRD EYE</span></h1>
+        <p class="hero-subtitle">AI that stays with you.</p>
+        <p class="hero-tagline">Not another tab. Not another app.<br>A floating AI workspace that lives above your workflow.</p>
+        
+        <div class="hero-cta">
+            <a href="#download" class="btn-primary">
+                Download for Free
+                <span>→</span>
+            </a>
+            <a href="#demo" class="btn-secondary">Watch Demo</a>
+        </div>
+
+        <div class="hero-platforms">
+            <span>⚡ macOS</span>
+            <span>⚡ Windows</span>
+            <span>⚡ Linux</span>
+            <span>⚡ Multi-display</span>
+        </div>
+    </section>
+
+    <!-- Demo Section -->
+    <section class="demo-section" id="demo">
+        <div class="demo-container">
+            <div class="desktop-mockup">
+                <div class="mockup-header">
+                    <div class="mockup-dot red"></div>
+                    <div class="mockup-dot yellow"></div>
+                    <div class="mockup-dot green"></div>
+                </div>
+                <div class="mockup-content">
+                    <div class="mockup-app">
+                        <div class="mockup-app-header">
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                        </div>
+                        <div style="color: var(--gray); font-size: 0.85rem;">Chrome Browser</div>
+                    </div>
+                    <div class="mockup-app">
+                        <div class="mockup-app-header">
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                        </div>
+                        <div style="color: var(--gray); font-size: 0.85rem;">VS Code</div>
+                    </div>
+                    <div class="mockup-app">
+                        <div class="mockup-app-header">
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                            <div class="mockup-app-dot"></div>
+                        </div>
+                        <div style="color: var(--gray); font-size: 0.85rem;">Figma</div>
+                    </div>
+                </div>
+
+                <!-- Overlay Window -->
+                <div class="overlay-window">
+                    <div class="overlay-header">
+                        <span class="overlay-title">✦ THIRD EYE</span>
+                        <div class="overlay-close">×</div>
+                    </div>
+                    <div class="overlay-content">
+                        <div class="chat-message user">
+                            <div class="chat-bubble">How do I center a div in CSS?</div>
+                        </div>
+                        <div class="chat-message ai">
+                            <div class="chat-bubble">Use flexbox: `display: flex; justify-content: center; align-items: center;` on the parent container. This works in all modern browsers.</div>
+                        </div>
+                        <div class="chat-message user">
+                            <div class="chat-bubble">Can you show me the code?</div>
+                        </div>
+                        <div class="chat-message ai">
+                            <div class="chat-bubble">`div.container { display: flex; justify-content: center; align-items: center; height: 100vh; }`</div>
+                        </div>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" placeholder="Ask anything..." disabled>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Compatibility Section -->
+    <section class="compatibility">
+        <div class="section-header">
+            <h2>Works where you work</h2>
+            <p>No need to change your workflow. THIRD EYE integrates seamlessly with your favorite tools.</p>
+        </div>
+
+        <div class="compat-logos">
+            <div class="compat-item">
+                <div class="compat-icon">🌐</div>
+                <div class="compat-name">Chrome</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">💻</div>
+                <div class="compat-name">VS Code</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">🎨</div>
+                <div class="compat-name">Figma</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">💬</div>
+                <div class="compat-name">Slack</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">📹</div>
+                <div class="compat-name">Zoom</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">Meet</div>
+                <div class="compat-name">Google Meet</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">⚡</div>
+                <div class="compat-name">Terminal</div>
+            </div>
+            <div class="compat-item">
+                <div class="compat-icon">📝</div>
+                <div class="compat-name">Notion</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features" id="features">
+        <div class="section-header">
+            <h2>Stay focused. Stay in flow.</h2>
+            <p>THIRD EYE is designed to enhance your workflow, not interrupt it.</p>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>Always There</h3>
+                <p>Your AI stays within reach. No alt-tabbing, no context switching. Just hotkey or click and you're connected.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🖥️</div>
+                <h3>Across Every Display</h3>
+                <p>One overlay for every screen. THIRD EYE automatically creates a window for each connected monitor.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">💬</div>
+                <h3>Real Conversations</h3>
+                <p>THIRD EYE remembers your conversation, so you don't have to repeat yourself. Full context across all your questions.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🎨</div>
+                <h3>Move It Your Way</h3>
+                <p>Drag. Resize. Place it wherever it works for you. The window adapts to your preferences.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>Built for Privacy</h3>
+                <p>Secure process boundaries and context isolation. Your data stays on your machine.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🚀</div>
+                <h3>Lightning Fast</h3>
+                <p>Powered by GLM-5 AI for instant, intelligent responses. No waiting, no delays.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Privacy Section -->
+    <section class="privacy" id="privacy">
+        <div class="privacy-content">
+            <div class="privacy-visual">
+                <div class="privacy-window">
+                    <div class="privacy-header">🖥️ Your Desktop</div>
+                    <div class="privacy-screen">
+                        <div class="screen-grid">
+                            <div class="screen-app">Chrome</div>
+                            <div class="screen-app">VS Code</div>
+                            <div class="screen-app">Figma</div>
+                            <div class="screen-app">Terminal</div>
+                        </div>
+                        <div class="screen-overlay">✦ THIRD EYE</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="privacy-text">
+                <h3>Your workspace.<br>Your business.</h3>
+                <p>THIRD EYE respects your privacy. The overlay uses secure Electron architecture with context isolation and no Node integration in the renderer process.</p>
+                <p>On Windows, you can even enable screen-capture protection to keep THIRD EYE hidden from Zoom, Teams, and Google Meet screen sharing.</p>
+                
+                <div class="privacy-badges">
+                    <div class="privacy-badge">🔒 Context Isolation</div>
+                    <div class="privacy-badge">🛡️ No Node Integration</div>
+                    <div class="privacy-badge">🔐 Content Security Policy</div>
+                    <div class="privacy-badge">💤 Screen Protection (Win)</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section class="pricing" id="pricing">
+        <div class="section-header">
+            <h2>Simple, transparent pricing</h2>
+            <p>Start free. Upgrade when you need more.</p>
+        </div>
+
+        <div class="pricing-grid">
+            <div class="pricing-card">
+                <div class="pricing-name">Free</div>
+                <div class="pricing-desc">Perfect for trying out THIRD EYE</div>
+                <div class="pricing-price">
+                    <div class="price-amount">$0</div>
+                    <div class="price-period">forever</div>
+                </div>
+                <ul class="pricing-features">
+                    <li>50 messages per day</li>
+                    <li>1 overlay window</li>
+                    <li>Basic AI model</li>
+                    <li>Conversation history (7 days)</li>
+                    <li>Community support</li>
+                </ul>
+                <a href="#download" class="pricing-btn">Download Free</a>
+            </div>
+
+            <div class="pricing-card featured">
+                <div class="pricing-badge">MOST POPULAR</div>
+                <div class="pricing-name">Pro</div>
+                <div class="pricing-desc">For power users who need more</div>
+                <div class="pricing-price">
+                    <div class="price-amount">$9</div>
+                    <div class="price-period">/month</div>
+                </div>
+                <ul class="pricing-features">
+                    <li>Unlimited messages</li>
+                    <li>Multi-display support</li>
+                    <li>Advanced GLM-5 AI</li>
+                    <li>Unlimited history</li>
+                    <li>Screen protection mode</li>
+                    <li>Priority support</li>
+                </ul>
+                <a href="#download" class="pricing-btn">Get Pro</a>
+            </div>
+
+            <div class="pricing-card">
+                <div class="pricing-name">Team</div>
+                <div class="pricing-desc">For teams and organizations</div>
+                <div class="pricing-price">
+                    <div class="price-amount">$29</div>
+                    <div class="price-period">/user/month</div>
+                </div>
+                <ul class="pricing-features">
+                    <li>Everything in Pro</li>
+                    <li>Team admin dashboard</li>
+                    <li>Usage analytics</li>
+                    <li>SSO integration</li>
+                    <li>Dedicated support</li>
+                    <li>Custom integrations</li>
+                </ul>
+                <a href="#download" class="pricing-btn">Contact Sales</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparison Table -->
+    <section class="comparison">
+        <div class="section-header">
+            <h2>Why choose THIRD EYE?</h2>
+            <p>See how we stack up against the competition</p>
+        </div>
+
+        <div class="comparison-table">
+            <div class="comparison-header">
+                <div>Feature</div>
+                <div class="third-eye-col">THIRD EYE</div>
+                <div>Parakeet AI</div>
+                <div>Generic Tools</div>
+            </div>
+            <div class="comparison-row">
+                <div>Desktop Overlay</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+                <div class="cross">✗</div>
+            </div>
+            <div class="comparison-row">
+                <div>Multi-Display Support</div>
+                <div class="check">✓</div>
+                <div class="cross">✗</div>
+                <div class="cross">✗</div>
+            </div>
+            <div class="comparison-row">
+                <div>Screen Share Protection</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+                <div class="cross">✗</div>
+            </div>
+            <div class="comparison-row">
+                <div>Conversation Memory</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+            </div>
+            <div class="comparison-row">
+                <div>Draggable & Resizable</div>
+                <div class="check">✓</div>
+                <div class="cross">✗</div>
+                <div class="cross">✗</div>
+            </div>
+            <div class="comparison-row">
+                <div>Cross-Platform</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+                <div class="check">✓</div>
+            </div>
+            <div class="comparison-row">
+                <div>Starting Price</div>
+                <div class="third-eye-col">$9/mo</div>
+                <div>$15/mo</div>
+                <div>$20+/mo</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta-section" id="download">
+        <div class="cta-content">
+            <h2>AI should fit your work.</h2>
+            <p>Not interrupt it.</p>
+            <a href="#" class="btn-primary">
+                Download THIRD EYE
+                <span>→</span>
+            </a>
+            <div class="hero-platforms" style="margin-top: 2rem;">
+                <span>Free forever plan available</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div>
+                <div class="footer-brand">THIRD EYE</div>
+                <p style="color: var(--gray); font-size: 0.9rem;">AI that stays with you.<br>Not another tab. Not another app.</p>
+            </div>
+            <div class="footer-section">
+                <h4>Product</h4>
+                <a href="#features">Features</a>
+                <a href="#pricing">Pricing</a>
+                <a href="#download">Download</a>
+                <a href="#">Changelog</a>
+            </div>
+            <div class="footer-section">
+                <h4>Company</h4>
+                <a href="#">About</a>
+                <a href="#">Blog</a>
+                <a href="#">Careers</a>
+                <a href="#">Contact</a>
+            </div>
+            <div class="footer-section">
+                <h4>Legal</h4>
+                <a href="#">Privacy Policy</a>
+                <a href="#">Terms of Service</a>
+                <a href="#">Security</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2024 THIRD EYE. All rights reserved. Built with ❤️ using Electron.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Smooth scroll for navigation links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Animate elements on scroll
+        const animateOnScroll = () => {
+            const elements = document.querySelectorAll('.animate-on-scroll');
+            elements.forEach(el => {
+                const rect = el.getBoundingClientRect();
+                const isVisible = rect.top < window.innerHeight - 100;
+                if (isVisible) {
+                    el.classList.add('visible');
+                }
+            });
+        };
+
+        // Navigation background on scroll
+        window.addEventListener('scroll', () => {
+            const nav = document.querySelector('nav');
+            if (window.scrollY > 50) {
+                nav.style.background = 'rgba(5, 5, 8, 0.95)';
+            } else {
+                nav.style.background = 'rgba(5, 5, 8, 0.8)';
+            }
+        });
+
+        // Initial animation check
+        animateOnScroll();
+        window.addEventListener('scroll', animateOnScroll);
+
+        // Typing animation for chat
+        const chatMessages = [
+            { type: 'user', text: 'How do I center a div?' },
+            { type: 'ai', text: 'Use flexbox: display: flex; justify-content: center; align-items: center;' },
+            { type: 'user', text: 'What about grid?' },
+            { type: 'ai', text: 'Grid works too! Set display: grid; place-items: center; on the parent.' }
+        ];
+
+        let currentMessage = 0;
+        const overlayContent = document.querySelector('.overlay-content');
+
+        function animateChat() {
+            if (currentMessage >= chatMessages.length) {
+                currentMessage = 0;
+                overlayContent.innerHTML = '';
+            }
+
+            const msg = chatMessages[currentMessage];
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `chat-message ${msg.type}`;
+            msgDiv.innerHTML = `<div class="chat-bubble">${msg.text}</div>`;
+            
+            msgDiv.style.opacity = '0';
+            msgDiv.style.transform = 'translateY(10px)';
+            overlayContent.appendChild(msgDiv);
+
+            setTimeout(() => {
+                msgDiv.style.transition = 'all 0.3s ease';
+                msgDiv.style.opacity = '1';
+                msgDiv.style.transform = 'translateY(0)';
+            }, 100);
+
+            currentMessage++;
+            setTimeout(animateChat, 3000);
+        }
+
+        // Start chat animation after page load
+        setTimeout(animateChat, 2000);
+    </script>
+</body>
+</html>

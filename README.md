@@ -40,7 +40,7 @@ A production-ready Electron desktop application featuring **live AI chat with GL
 - ✅ **Transparent Background** - Allows for modern glassmorphism effects
 - ✅ **Draggable Window** - Drag from header to move the window
 - ✅ **Close Button** - Top-right clean close button with hover effects
-- ✅ **Screen Share Protection** - `setContentProtection(true)` hides window from Zoom, Google Meet, Teams, etc. (Windows)
+- ✅ **Always On Top** - Stays above browsers, Zoom, Meet, Teams, VS Code, and desktop apps
 - ✅ **Hidden from Taskbar** - Window doesn't appear in taskbar (`skipTaskbar: true`)
 - ✅ **Resizable** - User can resize the window as needed
 - ✅ **Right-Side Positioning** - Window opens on the right side of each screen
@@ -236,43 +236,34 @@ Built files will be saved in the `dist/` directory.
 
 ## 💻 Platform-Specific Notes
 
-### Windows ✅ (Recommended)
-- **Best platform for screen share protection**
-- `setContentProtection(true)` works reliably
-- Hides from most screen capture apps
-- Tested with Zoom, Teams, Google Meet
+### Windows ✅
+- **Excellent always-on-top support**
+- **Works over Zoom/Meet/Teams**
+- **Stays on top of all desktop apps**
 
-### macOS ⚠️ (Limited Screen Share Protection)
-- Screen share protection support is limited
-- May not hide from all screen capture tools
-- Works best with macOS 10.15+
+### macOS ✅ (Recommended)
 - **Excellent Spaces support**
 - Window visible across all Desktops and full-screen apps
 - **Screen Recording permission REQUIRED (macOS Sonoma+)**
 - **App hides from Dock** (accessory-style app)
 - **Works over fullscreen Zoom/Meet/Chrome**
-- **Visible during screen-sharing**
 
-### Linux ⚠️ (Limited)
-- Screen share protection depends on compositor
+### Linux ✅
+- **Good always-on-top support**
 - GNOME/KDE support varies
-- May not work with all screen recorders
+- Works with most window managers
 
 ---
 
-## 🧪 Testing Screen Share Protection
+## 🧪 Testing Always-On-Top
 
-### Method 1: Use a Second Device
-1. Start a Zoom/Google Meet call from another device
-2. Share your screen from the device running this app
-3. Check if the overlay windows are visible to others on **all screens**
-
-### Method 2: Multi-Monitor Test
+### Multi-Monitor Test
 1. Connect multiple monitors to your computer
 2. Run the app: `npm start`
 3. Verify overlay appears on each screen
 4. Check that each window stays on top independently
-5. Drag one window - others should not be affected
+5. Open fullscreen apps (Zoom, Meet) - overlay should remain visible
+6. Drag one window - others should not be affected
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com">
   <title>Chat Overlay</title>
   
   <style>
@@ -358,6 +358,10 @@
     </div>
   </div>
 
+  <!-- Response Parser and Code Viewer -->
+  <script src="response-parser.js"></script>
+  <script src="code-viewer.js"></script>
+
   <!-- JavaScript for Chat Functionality -->
   <script>
     /**
@@ -568,6 +572,21 @@
     }
 
     /**
+     * Code viewer instance
+     */
+    let codeViewer = null;
+    
+    /**
+     * Initialize code viewer when available
+     */
+    function initCodeViewer() {
+      if (window.CodeViewer && !codeViewer) {
+        codeViewer = new window.CodeViewer();
+        console.log('✅ Code Viewer initialized');
+      }
+    }
+
+    /**
      * Render a single message
      */
     function renderMessage(message) {
@@ -578,12 +597,69 @@
       const time = new Date(message.timestamp);
       const timeString = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-      messageDiv.innerHTML = `
-        <div class="message-text">${escapeHtml(message.text)}</div>
-        <div class="message-time">${timeString}</div>
-      `;
+      // Create message text container
+      const textDiv = document.createElement('div');
+      textDiv.className = 'message-text';
+
+      // Parse and render response
+      if (message.type === 'received' && window.ResponseParser) {
+        // Use response parser for received messages
+        renderParsedResponse(textDiv, message.text);
+      } else {
+        // Plain text for sent messages
+        textDiv.textContent = message.text;
+      }
+
+      const timeDiv = document.createElement('div');
+      timeDiv.className = 'message-time';
+      timeDiv.textContent = timeString;
+
+      messageDiv.appendChild(textDiv);
+      messageDiv.appendChild(timeDiv);
 
       messagesContainer.appendChild(messageDiv);
+    }
+
+    /**
+     * Render parsed AI response
+     * Separates code blocks from text and renders appropriately
+     */
+    function renderParsedResponse(container, responseText) {
+      if (!window.ResponseParser) {
+        container.textContent = responseText;
+        return;
+      }
+
+      // Initialize code viewer
+      initCodeViewer();
+
+      const blocks = window.ResponseParser.parseAIResponse(responseText);
+      
+      blocks.forEach(block => {
+        if (block.type === 'text') {
+          // Render text block with markdown processing
+          const textDiv = document.createElement('div');
+          textDiv.innerHTML = window.ResponseParser.processMarkdown(block.content);
+          container.appendChild(textDiv);
+        } else if (block.type === 'code') {
+          // Render code block in code viewer
+          if (codeViewer) {
+            const codeViewerEl = codeViewer.render(
+              block.content,
+              block.language,
+              block.incomplete
+            );
+            container.appendChild(codeViewerEl);
+          } else {
+            // Fallback: render as plain <pre><code>
+            const pre = document.createElement('pre');
+            const code = document.createElement('code');
+            code.textContent = block.content;
+            pre.appendChild(code);
+            container.appendChild(pre);
+          }
+        }
+      });
     }
 
     /**
