@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STT + TTS Test</title>
+
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #111;
+      color: white;
+      padding: 40px;
+      max-width: 700px;
+      margin: auto;
+    }
+
+    h1 {
+      margin-bottom: 30px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 15px;
+      font-size: 18px;
+      border-radius: 10px;
+      border: 1px solid #444;
+      background: #222;
+      color: white;
+      resize: vertical;
+    }
+
+    button {
+      margin-top: 15px;
+      margin-right: 8px;
+      padding: 12px 20px;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    #start {
+      background: tomato;
+      color: white;
+    }
+
+    #stop {
+      background: #444;
+      color: white;
+    }
+
+    #speak {
+      background: #fff;
+      color: #111;
+    }
+
+    #status {
+      margin-top: 20px;
+      color: #aaa;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>🎤 STT + 🔊 TTS Test</h1>
+
+  <textarea
+    id="text"
+    placeholder="Speak something or type text here..."
+  ></textarea>
+
+  <br />
+
+  <button id="start">🎤 Start STT</button>
+  <button id="stop">⏹ Stop</button>
+  <button id="speak">🔊 Speak TTS</button>
+
+  <div id="status">Ready</div>
+
+  <script>
+    const text = document.getElementById("text");
+    const status = document.getElementById("status");
+
+    // =========================
+    // SYSTEM STT
+    // =========================
+
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    let recognition;
+
+    if (SpeechRecognition) {
+
+      recognition = new SpeechRecognition();
+
+      recognition.lang = "en-US";
+      recognition.continuous = false;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        status.textContent = "🎤 Listening...";
+      };
+
+      recognition.onresult = (event) => {
+
+        let result = "";
+
+        for (
+          let i = event.resultIndex;
+          i < event.results.length;
+          i++
+        ) {
+          result += event.results[i][0].transcript;
+        }
+
+        text.value = result;
+      };
+
+      recognition.onend = () => {
+        status.textContent = "✅ STT stopped";
+      };
+
+      recognition.onerror = (event) => {
+        status.textContent =
+          "❌ STT Error: " + event.error;
+      };
+
+    } else {
+
+      status.textContent =
+        "❌ Speech Recognition not supported";
+    }
+
+
+    document.getElementById("start").onclick = () => {
+
+      if (recognition) {
+        recognition.start();
+      }
+
+    };
+
+
+    document.getElementById("stop").onclick = () => {
+
+      if (recognition) {
+        recognition.stop();
+      }
+
+    };
+
+
+    // =========================
+    // SYSTEM TTS
+    // =========================
+
+    document.getElementById("speak").onclick = () => {
+
+      const value = text.value.trim();
+
+      if (!value) {
+        status.textContent = "⚠️ Enter or speak some text";
+        return;
+      }
+
+      speechSynthesis.cancel();
+
+      const speech = new SpeechSynthesisUtterance(value);
+
+      speech.lang = "en-US";
+      speech.rate = 1;
+      speech.pitch = 1;
+      speech.volume = 1;
+
+      speech.onstart = () => {
+        status.textContent = "🔊 Speaking...";
+      };
+
+      speech.onend = () => {
+        status.textContent = "✅ Finished speaking";
+      };
+
+      speechSynthesis.speak(speech);
+    };
+  </script>
+
+</body>
+</html>

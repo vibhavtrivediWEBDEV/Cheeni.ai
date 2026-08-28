@@ -70,6 +70,9 @@
 
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
+        
+        /* INTERVIEW MODE: Force default cursor - NEVER show resize arrows */
+        cursor: default !important;
     }
 
     /* =========================================================
@@ -950,6 +953,7 @@
             <div class="control-buttons">
                 <button class="message-toggle" id="messageToggle" title="Toggle all messages">👁️</button>
                 <button class="btn primary" id="btn-mic">🎙 Start Mic</button>
+                <button class="btn" id="btn-screenshot" title="Capture & Analyze Screen">📸</button>
                 <button class="btn" id="btn-update-profile" title="Update Resume / JD">⚙️</button>
                 <button class="btn" id="btn-settings" title="Settings">🔧</button>
                 <button class="btn" id="btn-clear">Clear</button>
@@ -1003,7 +1007,9 @@
 
         // Configuration
         const CONFIG = {
-            MAX_ERRORS: 2  // Stop auto-restart after 2 errors
+            MAX_ERRORS: 2,  // Stop auto-restart after 2 errors
+            DEBOUNCE_DELAY: 1200, // Debounce speech results (1.2 seconds)
+            MIN_TRANSCRIPT_LENGTH: 2 // Minimum words to send
         };
 
         // State
@@ -1014,7 +1020,9 @@
             isListening: false,
             errorCount: 0,
             partialTranscript: '',
-            showAllMessages: false // By default, show only last message
+            showAllMessages: false, // By default, show only last message
+            debounceTimer: null,
+            lastTranscript: ''
         };
 
         // DOM Elements
@@ -1029,6 +1037,7 @@
             chatMessages: document.getElementById('chat-messages'),
             messageInput: document.getElementById('message-input'),
             btnMic: document.getElementById('btn-mic'),
+            btnScreenshot: document.getElementById('btn-screenshot'),
             btnSend: document.getElementById('btn-send'),
             btnClear: document.getElementById('btn-clear'),
             btnClose: document.getElementById('btn-close'),
@@ -1038,141 +1047,76 @@
         };
 
         /**
-         * Initialize Speech Recognition (STT only)
+         * Initialize Speech Recognition (MediaRecorder + Whisper)
+         * Uses local Whisper via Electron IPC (100% offline, no network)
          */
+        let mediaRecorder = null;
+        let audioChunks = [];
+        
         function initializeSpeech() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            
-            if (!SpeechRecognition) {
-                console.warn('⚠️ Speech recognition not supported');
-                elements.sttStatusText.textContent = 'Not Supported';
-                elements.sttStatus.classList.add('error');
-                return false;
+            // Check if Whisper transcription is available
+            if (window.overlayAPI && window.overlayAPI.transcribeAudio) {
+                console.log('✅ Whisper STT available via IPC');
+                state.speechSupported = true;
+                elements.sttStatus.classList.add('connected');
+                elements.sttStatusText.textContent = 'Whisper Ready';
+                return true;
             }
-
-            state.recognition = new SpeechRecognition();
-            state.recognition.continuous = false;  // Changed from true - prevents endless network error loops
-            state.recognition.interimResults = true;
-            state.recognition.maxAlternatives = 1;
-            state.recognition.lang = 'en-US';
-
-            // Result handler
-            state.recognition.onresult = (event) => {
-                let interimTranscript = '';
-                let finalTranscript = '';
-
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    const transcript = event.results[i][0].transcript;
-                    
-                    if (event.results[i].isFinal) {
-                        finalTranscript += transcript;
-                    } else {
-                        interimTranscript += transcript;
-                    }
-                }
-
-                // Show partial
-                if (interimTranscript) {
-                    state.partialTranscript = interimTranscript;
-                    updateMicStatus('LISTENING', 'active');
-                }
-
-                // Send final transcript to GLM
-                if (finalTranscript) {
-                    addMessage('user', finalTranscript, 'speech');
-                    sendToGLM(finalTranscript);
-                    state.partialTranscript = '';
-                    state.errorCount = 0; // Reset error count on success
-                }
-            };
-
-            // Error handler
-            state.recognition.onerror = (event) => {
-                console.error('Speech recognition error:', event.error);
-                state.errorCount++;
-
-                switch (event.error) {
-                    case 'network':
-                        showError('Electron macOS limitation: Web Speech API requires Google servers. Use text input or integrate Whisper STT for production.');
-                        break;
-
-                    case 'not-allowed':
-                    case 'service-not-allowed':
-                        showError('Microphone permission required. Please allow microphone access.');
-                        stopListening();
-                        elements.btnMic.textContent = '🎙 Retry';
-                        return;
-
-                    case 'no-speech':
-                        // Normal — user simply didn't speak
-                        break;
-
-                    case 'aborted':
-                        // Ignore intentional stops
-                        break;
-
-                    default:
-                        showError(`Speech recognition error: ${event.error}`);
-                }
-
-                // Stop after too many consecutive errors
-                if (state.errorCount >= CONFIG.MAX_ERRORS) {
-                    stopListening();
-                    elements.btnMic.textContent = '🎙 Retry';
-                    state.errorCount = 0;
-                }
-            };
-
-            // End handler - Fixed to prevent network error restart loops
-            state.recognition.onend = () => {
-                console.log('Speech recognition ended');
-                
-                // If we were intentionally stopped, do nothing
-                if (!state.isListening) {
-                    return;
-                }
-                
-                // Don't continuously restart after network errors
-                if (state.errorCount > 0) {
-                    console.log('⚠️ Speech recognition stopped due to error. Use text input or retry.');
-                    stopListening();
-                    elements.btnMic.textContent = '🎙 Retry';
-                    return;
-                }
-                
-                // Restart only if listening and no errors
-                try {
-                    state.recognition.start();
-                } catch (error) {
-                    console.error('Restart failed:', error);
-                    stopListening();
-                }
-            };
-
-            state.speechSupported = true;
-            elements.sttStatus.classList.add('connected');
-            elements.sttStatusText.textContent = 'Ready';
-            console.log('✅ Speech recognition initialized');
-            return true;
+            
+            console.error('❌ Whisper transcribeAudio not available');
+            elements.sttStatusText.textContent = 'Not Available';
+            elements.sttStatus.classList.add('error');
+            return false;
         }
 
         /**
-         * Start listening
+         * Start listening (MediaRecorder)
          */
         async function startListening() {
             if (!state.speechSupported) {
-                showError('Speech recognition not supported on this system.');
+                showError('Speech recognition not available');
                 return;
             }
 
             try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const arrayBuffer = await audioBlob.arrayBuffer();
+
+                    elements.glmStatusText.textContent = 'Transcribing...';
+                    elements.sttStatusText.textContent = 'Processing...';
+                    
+                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer);
+
+                    if (result.success && result.text) {
+                        addMessage('user', result.text, 'speech');
+                        sendToGLM(result.text);
+                        elements.sttStatusText.textContent = 'Whisper Ready';
+                    } else {
+                        showError('Transcription failed: ' + (result.error || 'Unknown error'));
+                        elements.sttStatusText.textContent = 'Error';
+                    }
+                    
+                    elements.glmStatusText.textContent = 'Connected';
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
                 state.isListening = true;
-                state.errorCount = 0;
-                await state.recognition.start();
                 updateMicStatus('LISTENING', 'active');
                 elements.btnMic.textContent = '🔴 Stop';
                 elements.btnMic.classList.add('danger');
                 elements.errorBanner.classList.remove('visible');
+                elements.sttStatusText.textContent = 'Recording...';
+                
             } catch (error) {
                 console.error('Failed to start microphone:', error);
                 showError('Failed to start microphone: ' + error.message);
@@ -1181,23 +1125,18 @@
         }
 
         /**
-         * Stop listening
+         * Stop listening (MediaRecorder)
          */
         function stopListening() {
-            // Set flag first to prevent auto-restart
-            state.isListening = false;
-            
-            if (state.recognition) {
-                try {
-                    state.recognition.stop();
-                } catch (error) {
-                    // Ignore errors if already stopped
-                }
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
             }
-            
+            state.isListening = false;
             updateMicStatus('IDLE', '');
             elements.btnMic.textContent = '🎙 Start Mic';
             elements.btnMic.classList.remove('danger');
+            elements.errorBanner.classList.remove('visible');
+            elements.sttStatusText.textContent = 'Whisper Ready';
         }
 
         /**
@@ -1463,6 +1402,20 @@
 
         elements.messageToggle.addEventListener('click', toggleMessages);
 
+        // Screenshot OCR button
+        elements.btnScreenshot.addEventListener('click', async () => {
+            elements.btnScreenshot.textContent = '⏳';
+            const result = await window.overlayAPI.captureScreenshotOCR();
+            elements.btnScreenshot.textContent = '📸';
+
+            if (result.success && result.text) {
+                addMessage('user', `[Screen Content]: ${result.text}`, 'screenshot');
+                sendToGLM(`Yaha screen se extract hua text hai, isse samjho:\n\n${result.text}`);
+            } else {
+                showError('Screenshot OCR failed: ' + (result.error || 'Unknown error'));
+            }
+        });
+
         // Keyboard shortcut
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
@@ -1474,19 +1427,55 @@
         window.addEventListener('DOMContentLoaded', () => {
             console.log('🤖 Initializing Cheeni STT + GLM (NO TTS)...');
             initializeSpeech();
+            initializeAutoResize();
             
-            // Test GLM connection
-            elements.glmStatusText.textContent = 'Testing...';
-            sendToGLM('Hello, can you hear me?')
+            // Send default greeting to start the conversation
+            elements.glmStatusText.textContent = 'Initializing...';
+            const greetingMessage = 'Hi there Introduce yourself';
+            
+            sendToGLM(greetingMessage)
                 .then(() => {
-                    console.log('✅ GLM-5 connected');
-                    state.conversationHistory = [];
-                    elements.chatMessages.innerHTML = '';
+                    console.log('✅ GLM-5 connected and greeting sent');
+                    elements.glmStatusText.textContent = 'Ready';
                 })
                 .catch(err => {
-                    console.error('GLM test failed:', err);
+                    console.error('GLM initialization failed:', err);
+                    elements.glmStatusText.textContent = 'Error';
                 });
         });
+
+        /**
+         * AUTO-RESIZE FUNCTIONALITY
+         * DISABLED: Window size is now fixed
+         */
+        
+        let resizeTimeout = null;
+        let lastWidth = 0;
+        
+        /**
+         * Initialize auto-resize monitoring
+         * DISABLED: No longer monitoring or resizing window
+         */
+        function initializeAutoResize() {
+            // DISABLED: Auto-resize removed - window size is fixed
+            console.log('✅ Auto-resize DISABLED - keeping fixed window size');
+        }
+        
+        /**
+         * Schedule resize (debounced)
+         * DISABLED: No longer scheduling resize
+         */
+        function scheduleResize() {
+            // DISABLED: Auto-resize removed
+        }
+        
+        /**
+         * Calculate content width and resize window (X-axis only)
+         * DISABLED: No longer resizing window
+         */
+        async function calculateAndResize() {
+            // DISABLED: Auto-resize removed - window size is fixed
+        }
     </script>
 </body>
 </html>

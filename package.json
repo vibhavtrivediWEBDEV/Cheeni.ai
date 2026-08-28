@@ -8,7 +8,9 @@
     "dev": "electron .",
     "build": "electron-builder",
     "build:win": "electron-builder --win",
-    "build:mac": "electron-builder --mac"
+    "build:mac": "electron-builder --mac",
+    "setup:stt": "pip3 install SpeechRecognition pyaudio",
+    "setup:stt-offline": "pip3 install SpeechRecognition pyaudio pocketsphinx whisper"
   },
   "keywords": [
     "electron",
@@ -36,7 +38,10 @@
     "files": [
       "main.js",
       "preload.js",
-      "public/**/*"
+      "chat-service.js",
+      "public/**/*",
+      "src/**/*",
+      ".env"
     ],
     "win": {
       "target": "nsis",

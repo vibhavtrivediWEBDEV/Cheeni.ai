@@ -7,10 +7,51 @@
 const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const FormData = require('form-data');
 const axios = require('axios');
+const { spawn } = require('child_process');
 const { chatWithGLM, testConnection } = require('./chat-service');
 const { captureDisplay, captureAllDisplays } = require('./src/services/screenshotService');
+
+// Load environment variables from .env file
+// In production, ASAR path is different, so we need to handle both cases
+const envPath = app.isPackaged 
+  ? path.join(process.resourcesPath, 'app.asar', '.env')
+  : path.join(__dirname, '.env');
+
+console.log('📁 Loading .env from:', envPath);
+
+// Manually parse .env file (dotenv doesn't work well with ASAR)
+try {
+  if (fs.existsSync(envPath)) {
+    const envFile = fs.readFileSync(envPath, 'utf8');
+    envFile.split('\n').forEach(line => {
+      const trimmed = line.trim();
+      // Skip comments and empty lines
+      if (!trimmed || trimmed.startsWith('#')) return;
+      
+      const [key, ...valueParts] = trimmed.split('=');
+      const value = valueParts.join('=').trim();
+      
+      if (key && value) {
+        process.env[key.trim()] = value;
+        console.log(`✅ Loaded env var: ${key.trim()}`);
+      }
+    });
+    console.log('✅ .env file loaded successfully');
+  } else {
+    console.error('❌ .env file not found at:', envPath);
+  }
+} catch (error) {
+  console.error('❌ Error loading .env:', error.message);
+}
+
+// Window size constraints for auto-resize
+const MIN_WIDTH = 380;
+const MIN_HEIGHT = 420;
+const MAX_WIDTH = 520;
+const MAX_HEIGHT = 800;
 
 /**
  * CRITICAL: Hide from Dock to make overlay visible on fullscreen Spaces
@@ -55,7 +96,7 @@ function createOverlayWindow(display) {
     transparent: true,       // Transparent background for overlay effect
     alwaysOnTop: true,       // Always stay on top of other windows
     skipTaskbar: true,       // Hide from taskbar
-    resizable: true,         // Allow user to resize
+    resizable: true,         // Allow window resizing
     hasShadow: false,        // Disable shadow for cleaner look
     minimizable: false,      // Disable minimize
     maximizable: false,      // Disable maximize
@@ -74,6 +115,13 @@ function createOverlayWindow(display) {
    * Ensures Cheeni stays above normal applications (browsers, Zoom, Meet, VS Code, etc.)
    */
   win.setAlwaysOnTop(true, 'screen-saver');
+
+  /**
+   * CRITICAL: Enable Content Protection
+   * Prevents window from being captured in screen sharing, screenshots, and recordings
+   * Window will appear black/hidden in Zoom, Google Meet, OBS, etc.
+   */
+  win.setContentProtection(true);
 
   /**
    * macOS: EXTREME always-on-top for full-screen apps
@@ -180,6 +228,16 @@ function createOverlayWindow(display) {
   
   return win;
 }
+
+/**
+ * Auto-resize window based on content
+ * DISABLED: Window size is now fixed
+ */
+ipcMain.handle('auto-resize', (event, { width, height }) => {
+  // DISABLED: Auto-resize removed - window size is fixed
+  console.log('Auto-resize disabled - keeping fixed window size');
+  return { success: true, disabled: true };
+});
 
 /**
  * Create overlay windows for all currently connected displays
@@ -509,6 +567,212 @@ function setupIPCHandlers() {
   });
 
   /**
+   * Native macOS Speech Recognition Handlers
+   * SIMPLE APPROACH: Use Python SpeechRecognition with proper timeout
+   * Proven to work, no complex compilation
+   */
+  
+  // STT state
+  let sttProcess = null;
+  let dictationActive = false;
+  
+  // Start native macOS speech recognition (Python-based)
+  ipcMain.handle('stt-start-native', async (event) => {
+    console.log('\n========================================');
+    console.log('🎙️ STT START HANDLER CALLED');
+    console.log('========================================');
+    
+    try {
+      if (dictationActive) {
+        console.warn('⚠️ Speech recognition already active');
+        return { success: false, error: 'Already listening' };
+      }
+      
+      console.log('🎙️ Creating Python script...');
+      
+      // Python script using sounddevice + direct Google API
+      // Bypasses FLAC converter issue
+      const pythonScript = `
+import sounddevice as sd
+import vosk
+import sys
+import json
+import signal
+import os
+import numpy as np
+import queue
+
+# Suppress audio errors
+os.environ['SDL_AUDIODRIVER'] = 'dummy'
+
+def signal_handler(sig, frame):
+    print(json.dumps({"status": "stopped"}), flush=True)
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, signal_handler)
+signal.signal(signal.SIGTERM, signal_handler)
+
+VOSK_MODEL_PATH = "/tmp/vosk-model-small-en-us-0.15"
+
+def recognize_with_vosk(audio_queue, sample_rate=16000):
+    """Continuous recognition using Vosk"""
+    try:
+        # Load Vosk model
+        if not os.path.exists(VOSK_MODEL_PATH):
+            print(json.dumps({"error": "fatal", "message": "Vosk model not found"}), flush=True)
+            return
+        
+        model = vosk.Model(VOSK_MODEL_PATH)
+        recognizer = vosk.KaldiRecognizer(model, sample_rate)
+        
+        print(json.dumps({"debug": "Vosk model loaded successfully"}), flush=True)
+        
+        while True:
+            data = audio_queue.get()
+            if recognizer.AcceptWaveform(data):
+                result = json.loads(recognizer.Result())
+                text = result.get('text', '').strip()
+                if text:
+                    print(json.dumps({"transcript": text, "isFinal": True}), flush=True)
+            else:
+                # Partial result
+                result = json.loads(recognizer.PartialResult())
+                partial = result.get('partial', '').strip()
+                if partial:
+                    print(json.dumps({"transcript": partial, "isFinal": False}), flush=True)
+                    
+    except Exception as e:
+        print(json.dumps({"error": "vosk_error", "message": str(e)}), flush=True)
+
+
+try:
+    print(json.dumps({"status": "listening"}), flush=True)
+    print(json.dumps({"debug": "Initializing Vosk..."}), flush=True)
+    
+    sample_rate = 16000
+    
+    # Audio queue for Vosk
+    audio_queue = queue.Queue()
+    
+    # Start Vosk recognizer thread
+    import threading
+    vosk_thread = threading.Thread(target=recognize_with_vosk, args=(audio_queue, sample_rate))
+    vosk_thread.daemon = True
+    vosk_thread.start()
+    
+    print(json.dumps({"debug": "Vosk thread started, listening..."}), flush=True)
+    
+    # Audio callback
+    def audio_callback(indata, frames, time, status):
+        if status:
+            print(json.dumps({"debug": f"Audio status: {status}"}), flush=True)
+        audio_queue.put(bytes(indata[:, 0] * 32767))  # Convert to int16 bytes
+    
+    # Stream audio continuously
+    with sd.InputStream(samplerate=sample_rate, channels=1, dtype='float32', 
+                        blocksize=8000, callback=audio_callback):
+        print(json.dumps({"debug": "Audio stream active, speak now..."}), flush=True)
+        
+        while True:
+            sd.sleep(100)  # Keep stream alive
+                
+except Exception as e:
+    print(json.dumps({"error": "fatal", "message": str(e)}), flush=True)
+    sys.exit(1)
+`;
+      
+      dictationActive = true;
+      
+      const { spawn } = require('child_process');
+      sttProcess = spawn('python3', ['-c', pythonScript], {
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      
+      sttProcess.stdout.on('data', (data) => {
+        try {
+          const lines = data.toString().trim().split('\n');
+          lines.forEach(line => {
+            if (!line.startsWith('{')) return; // Skip non-JSON
+            
+            try {
+              const message = JSON.parse(line);
+              console.log('🐍 Python:', message);
+              
+              // Send ALL messages to renderer (including debug)
+              event.sender.send('stt-status', message);
+              
+              // Also handle specific cases
+              if (message.transcript) {
+                console.log('📝 Speech recognized:', message.transcript);
+                event.sender.send('stt-transcript', {
+                  transcript: message.transcript,
+                  isFinal: true
+                });
+              } else if (message.error) {
+                event.sender.send('stt-error', {
+                  error: message.error,
+                  message: message.message || ''
+                });
+              }
+            } catch (parseError) {
+              // Skip invalid JSON
+            }
+          });
+        } catch (outerError) {
+          console.error('STDOUT parse error:', outerError);
+        }
+      });
+      
+      sttProcess.stderr.on('data', (data) => {
+        console.error('🐍 Python stderr:', data.toString());
+      });
+      
+      sttProcess.on('error', (err) => {
+        console.error('STT process error:', err);
+        dictationActive = false;
+        event.sender.send('stt-error', { error: 'process_error', message: err.message });
+      });
+      
+      sttProcess.on('close', (code) => {
+        console.log(`🐍 Python process exited with code ${code}`);
+        dictationActive = false;
+        sttProcess = null;
+        event.sender.send('stt-status', { status: 'stopped' });
+        
+        // If crashed immediately, log why
+        if (code !== 0 && chunk_count === 0) {
+          console.error('❌ Python STT crashed immediately - check stderr above');
+        }
+      });
+      
+      event.sender.send('stt-status', { status: 'listening' });
+      console.log('✅ Speech recognition started');
+      
+      return { success: true };
+      
+    } catch (error) {
+      console.error('❌ Failed to start speech recognition:', error);
+      dictationActive = false;
+      return { success: false, error: error.message };
+    }
+  });
+  
+  // Stop native speech recognition
+  ipcMain.handle('stt-stop-native', async () => {
+    try {
+      if (sttProcess) {
+        sttProcess.kill();
+        sttProcess = null;
+      }
+      dictationActive = false;
+      console.log('✅ Speech recognition stopped');
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+
+  /**
    * Resume Extraction Handler
    * Calls external API from main process (bypasses CSP restrictions)
    */
@@ -551,6 +815,81 @@ function setupIPCHandlers() {
       const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
       return { ok: false, error: errorMsg };
     }
+  });
+
+  /**
+   * Screenshot OCR Handler
+   * Captures screen and extracts text using Tesseract
+   */
+  ipcMain.handle('capture-screenshot-ocr', async () => {
+    return new Promise((resolve) => {
+      const scriptPath = path.join(__dirname, 'scripts', 'screenshot_ocr.py');
+      const pythonProcess = spawn('python3', [scriptPath]);
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+      });
+
+      pythonProcess.on('close', (code) => {
+        if (code !== 0) {
+          console.error('❌ OCR failed:', errorOutput);
+          resolve({ success: false, error: errorOutput || 'Python script failed' });
+          return;
+        }
+        try {
+          const result = JSON.parse(output);
+          console.log('✅ OCR extracted text:', result.text?.substring(0, 100) + '...');
+          resolve(result);
+        } catch (e) {
+          console.error('❌ Failed to parse OCR output:', output);
+          resolve({ success: false, error: 'Failed to parse OCR output' });
+        }
+      });
+    });
+  });
+
+  /**
+   * Transcribe Audio Handler (Whisper)
+   * Uses faster-whisper for offline STT
+   */
+  ipcMain.handle('transcribe-audio', (event, audioBuffer) => {
+    return new Promise((resolve) => {
+      const tempPath = path.join(os.tmpdir(), `recording-${Date.now()}.webm`);
+      fs.writeFileSync(tempPath, Buffer.from(audioBuffer));
+
+      const scriptPath = path.join(__dirname, 'scripts', 'transcribe.py');
+      const pythonProcess = spawn('python3', [scriptPath, tempPath]);
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => { output += data.toString(); });
+      pythonProcess.stderr.on('data', (data) => { errorOutput += data.toString(); });
+
+      pythonProcess.on('close', (code) => {
+        fs.unlink(tempPath, () => {}); // cleanup temp file
+        if (code !== 0) {
+          console.error('❌ Transcription failed:', errorOutput);
+          resolve({ success: false, error: errorOutput || 'Transcription failed' });
+          return;
+        }
+        try {
+          const result = JSON.parse(output);
+          console.log('✅ Whisper transcribed:', result.text?.substring(0, 100));
+          resolve(result);
+        } catch (e) {
+          console.error('❌ Failed to parse transcription:', output);
+          resolve({ success: false, error: 'Failed to parse transcription output' });
+        }
+      });
+    });
   });
 }
 
