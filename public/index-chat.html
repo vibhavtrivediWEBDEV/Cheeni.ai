@@ -153,6 +153,50 @@
       flex-direction: column;
       gap: 12px;
       -webkit-app-region: no-drag;
+      position: relative;
+    }
+
+    /**
+     * Message Toggle Button (Bottom Right)
+     */
+    .message-toggle {
+      position: absolute;
+      bottom: 16px;
+      right: 20px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.9), rgba(37, 99, 235, 0.9));
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .message-toggle:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+    }
+
+    .message-toggle:active {
+      transform: scale(0.95);
+    }
+
+    /**
+     * Hidden Messages (Show Only Last)
+     */
+    .message.hidden-message {
+      display: none;
+    }
+
+    .message.visible-message {
+      display: flex;
     }
 
     /**
@@ -459,6 +503,10 @@
         <div class="empty-state-text">Chat with GLM-5 AI</div>
         <div class="empty-state-hint">Type a message to start the conversation</div>
       </div>
+      <!-- Toggle Button for Show/Hide All Messages -->
+      <button class="message-toggle" id="messageToggle" title="Toggle all messages">
+        👁️
+      </button>
     </div>
 
     <!-- Input Container -->
@@ -487,6 +535,7 @@
      */
     let messages = [];
     let messageIdCounter = 0;
+    let showAllMessages = false; // By default, show only last message
 
     // DOM Elements
     const messagesContainer = document.getElementById('messagesContainer');
@@ -494,6 +543,7 @@
     const messageInput = document.getElementById('messageInput');
     const sendBtn = document.getElementById('sendBtn');
     const closeBtn = document.getElementById('closeBtn');
+    const messageToggle = document.getElementById('messageToggle');
 
     /**
      * Initialize the application
@@ -523,6 +573,9 @@
 
       // Close button click
       closeBtn.addEventListener('click', closeWindow);
+
+      // Message toggle button
+      messageToggle.addEventListener('click', toggleMessages);
 
       // Enter to send (Shift+Enter for new line)
       messageInput.addEventListener('keydown', (e) => {
@@ -736,6 +789,9 @@
       messageDiv.appendChild(timeDiv);
 
       messagesContainer.appendChild(messageDiv);
+      
+      // Update message visibility (hide old messages by default)
+      updateMessageVisibility();
     }
 
     /**
@@ -872,6 +928,49 @@
       } catch (error) {
         console.error('Error closing window:', error);
         window.close();
+      }
+    }
+
+    /**
+     * Toggle between showing all messages or only last message
+     */
+    function toggleMessages() {
+      showAllMessages = !showAllMessages;
+      updateMessageVisibility();
+      
+      // Update toggle button icon
+      messageToggle.textContent = showAllMessages ? '👁️‍🗨️' : '👁️';
+      messageToggle.title = showAllMessages ? 'Show only last message' : 'Show all messages';
+      
+      console.log(`📩 Messages: ${showAllMessages ? 'Showing all' : 'Showing last only'}`);
+    }
+
+    /**
+     * Update message visibility based on toggle state
+     */
+    function updateMessageVisibility() {
+      const messageElements = messagesContainer.querySelectorAll('.message');
+      
+      messageElements.forEach((element, index) => {
+        if (showAllMessages) {
+          // Show all messages
+          element.classList.remove('hidden-message');
+          element.classList.add('visible-message');
+        } else {
+          // Show only last message
+          if (index === messageElements.length - 1) {
+            element.classList.remove('hidden-message');
+            element.classList.add('visible-message');
+          } else {
+            element.classList.add('hidden-message');
+            element.classList.remove('visible-message');
+          }
+        }
+      });
+      
+      // Scroll to bottom if showing all messages
+      if (showAllMessages) {
+        scrollToBottom();
       }
     }
 
