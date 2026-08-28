@@ -95,6 +95,16 @@
     }
 
     /**
+     * Header Controls Container (for buttons next to title)
+     */
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    /**
      * Window Title
      */
     .title {
@@ -157,52 +167,32 @@
     }
 
     /**
-     * Message Toggle Button (Bottom Right)
+     * Message Toggle Button (Header Bar)
      */
     .message-toggle {
-      position: sticky;
-      bottom: 16px;
-      align-self: flex-end;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 215, 0, 0.5);
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(37, 99, 235, 0.95));
-      color: #fff;
-      font-size: 18px;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: none;
+      background: rgba(255, 215, 0, 0.15);
+      color: #ffd700;
+      font-size: 14px;
       cursor: pointer;
-      z-index: 100;
-      box-shadow: 0 4px 16px rgba(59, 130, 246, 0.6),
-                  0 0 20px rgba(255, 215, 0, 0.3);
-      transition: all 0.3s ease;
+      transition: all 0.2s ease;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-right: 12px;
-      margin-bottom: 12px;
-      animation: pulse 2s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% {
-        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.6),
-                    0 0 20px rgba(255, 215, 0, 0.3);
-      }
-      50% {
-        box-shadow: 0 4px 20px rgba(59, 130, 246, 0.8),
-                    0 0 30px rgba(255, 215, 0, 0.5);
-      }
+      -webkit-app-region: no-drag;
+      margin-left: 8px;
     }
 
     .message-toggle:hover {
-      transform: scale(1.15);
-      box-shadow: 0 6px 24px rgba(59, 130, 246, 0.8),
-                  0 0 40px rgba(255, 215, 0, 0.6);
-      border-color: rgba(255, 215, 0, 0.8);
+      background: rgba(255, 215, 0, 0.3);
+      transform: scale(1.1);
     }
 
     .message-toggle:active {
-      transform: scale(1.05);
+      transform: scale(0.96);
     }
 
     /**
@@ -506,9 +496,15 @@
   <div id="container">
     <!-- Chat Header -->
     <div class="header">
-      <div class="title">
-        <span>🤖</span>
-        <span>Interview Bot</span>
+      <div class="header-controls">
+        <div class="title">
+          <span>🤖</span>
+          <span>Interview Bot</span>
+        </div>
+        <!-- Message Toggle Button (Show/Hide All Messages) -->
+        <button class="message-toggle" id="messageToggle" title="Toggle all messages">
+          👁️
+        </button>
       </div>
       <button class="close-btn" id="closeBtn" title="Close Overlay">×</button>
     </div>
@@ -520,10 +516,6 @@
         <div class="empty-state-text">Chat with GLM-5 AI</div>
         <div class="empty-state-hint">Type a message to start the conversation</div>
       </div>
-      <!-- Toggle Button for Show/Hide All Messages -->
-      <button class="message-toggle" id="messageToggle" title="Toggle all messages">
-        👁️
-      </button>
     </div>
 
     <!-- Input Container -->
@@ -571,6 +563,7 @@
       try {
         setupEventListeners();
         loadMessagesFromStorage();
+        updateMessageVisibility(); // Hide old messages on startup
         updateEmptyState();
         focusInput();
         
