@@ -63,6 +63,45 @@
             animation: pulse 1.5s infinite;
         }
 
+        /* Message Toggle Button - PROMINENT & VISIBLE */
+        .message-toggle {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.9), rgba(255, 193, 7, 0.9));
+            border: 2px solid #ffd700;
+            border-radius: 6px;
+            color: #000;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            -webkit-app-region: no-drag;
+            min-width: 50px;
+            box-shadow: 0 2px 8px rgba(255, 215, 0, 0.5);
+        }
+
+        .message-toggle:hover {
+            background: linear-gradient(135deg, #ffd700, #ffb700);
+            transform: scale(1.1);
+            box-shadow: 0 4px 16px rgba(255, 215, 0, 0.8);
+        }
+
+        .message-toggle:active {
+            transform: scale(0.95);
+        }
+
+        /* Control Buttons Container */
+        .control-buttons {
+            display: flex;
+            gap: 8px;
+            -webkit-app-region: no-drag;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         @keyframes pulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.7; }
@@ -191,10 +230,19 @@
             color: #d5d5d5;
         }
 
-        .message-meta {
+        .message.meta {
             font-size: 10px;
             color: #666;
             margin-top: 6px;
+        }
+
+        /* Hidden Messages (Show Only Last) */
+        .message.hidden-message {
+            display: none;
+        }
+
+        .message.visible-message {
+            display: block;
         }
 
         /* Input Area */
@@ -265,6 +313,7 @@
             </div>
             
             <div class="control-buttons">
+                <button class=" btn primary message-toggle" id="messageToggle" title="Toggle all messages">👁️</button>
                 <button class="btn primary" id="btn-mic">🎙 Start Mic</button>
                 <button class="btn active" id="btn-tts">🔊 TTS ON</button>
                 <button class="btn" id="btn-clear">Clear</button>
@@ -325,7 +374,8 @@
             errorCount: 0,
             partialTranscript: '',
             ttsEnabled: true, // Text-to-Speech enabled by default
-            speaking: false
+            speaking: false,
+            showAllMessages: false // By default, show only last message
         };
 
         // DOM Elements
@@ -343,7 +393,8 @@
             btnSend: document.getElementById('btn-send'),
             btnClear: document.getElementById('btn-clear'),
             btnClose: document.getElementById('btn-close'),
-            btnTTS: document.getElementById('btn-tts')
+            btnTTS: document.getElementById('btn-tts'),
+            messageToggle: document.getElementById('messageToggle')
         };
 
         /**
@@ -579,6 +630,50 @@
             `;
             elements.chatMessages.appendChild(messageDiv);
             elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+            
+            // Update message visibility
+            updateMessageVisibility();
+        }
+
+        /**
+         * Toggle message visibility (show all vs only last)
+         */
+        function toggleMessages() {
+            state.showAllMessages = !state.showAllMessages;
+            updateMessageVisibility();
+            
+            // Update button icon and title
+            elements.messageToggle.textContent = state.showAllMessages ? '👁️‍🗨️' : '👁️';
+            elements.messageToggle.title = state.showAllMessages ? 'Show only last message' : 'Show all messages';
+        }
+
+        /**
+         * Update message visibility based on state
+         */
+        function updateMessageVisibility() {
+            const messages = elements.chatMessages.querySelectorAll('.message');
+            const totalMessages = messages.length;
+            
+            if (totalMessages === 0) return;
+            
+            if (state.showAllMessages) {
+                // Show all messages
+                messages.forEach(msg => {
+                    msg.classList.remove('hidden-message');
+                    msg.classList.add('visible-message');
+                });
+            } else {
+                // Show only last message
+                messages.forEach((msg, index) => {
+                    if (index === totalMessages - 1) {
+                        msg.classList.remove('hidden-message');
+                        msg.classList.add('visible-message');
+                    } else {
+                        msg.classList.remove('visible-message');
+                        msg.classList.add('hidden-message');
+                    }
+                });
+            }
         }
 
         /**
@@ -716,10 +811,15 @@
             window.close();
         });
 
+        elements.messageToggle.addEventListener('click', toggleMessages);
+
         // Initialize
         window.addEventListener('DOMContentLoaded', () => {
             console.log('🤖 Initializing Cheeni STT + GLM...');
             initializeSpeech();
+            
+            // Initialize message visibility
+            updateMessageVisibility();
             
             // Initialize speech synthesis voices
             if (window.speechSynthesis) {
