@@ -257,15 +257,15 @@ function processMarkdown(text) {
   
   let processed = text;
   
-  // First, handle any HTML tags that might be in the response
-  // Convert common HTML to markdown equivalents for consistent rendering
+  // STEP 1: Convert safe HTML tags to Markdown FIRST (preserves formatting)
+  // This handles responses that contain HTML formatting
   processed = processed.replace(/<strong>([^<]+)<\/strong>/gi, '**$1**');
   processed = processed.replace(/<b>([^<]+)<\/b>/gi, '**$1**');
   processed = processed.replace(/<em>([^<]+)<\/em>/gi, '*$1*');
   processed = processed.replace(/<i>([^<]+)<\/i>/gi, '*$1*');
   processed = processed.replace(/<code>([^<]+)<\/code>/gi, '`$1`');
   
-  // Convert HTML lists to markdown
+  // Convert HTML lists
   processed = processed.replace(/<ul>/gi, '\n');
   processed = processed.replace(/<\/ul>/gi, '\n');
   processed = processed.replace(/<ol>/gi, '\n');
@@ -277,17 +277,11 @@ function processMarkdown(text) {
   processed = processed.replace(/<h2>([^<]+)<\/h2>/gi, '## $1\n');
   processed = processed.replace(/<h3>([^<]+)<\/h3>/gi, '### $1\n');
   
-  // Remove any remaining unsupported HTML tags but keep content
-  processed = processed.replace(/<p>/gi, '\n');
-  processed = processed.replace(/<\/p>/gi, '\n');
-  processed = processed.replace(/<br\s*\/?>/gi, '\n');
-  
-  // Remove any remaining HTML tags (security)
+  // STEP 2: Remove ALL remaining HTML tags (XSS prevention)
   processed = processed.replace(/<[^>]+>/g, '');
   
-  // Now escape HTML entities for safety
+  // STEP 3: NOW escape HTML entities (safety for any remaining special chars)
   processed = escapeHtml(processed);
-  
   // Bold text **text** or __text__
   processed = processed.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   processed = processed.replace(/__([^_]+)__/g, '<strong>$1</strong>');
