@@ -91,5 +91,65 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    */
   captureScreenshot: async (displayId = null) => {
     return await ipcRenderer.invoke('capture-screenshot', displayId);
+  },
+
+  /**
+   * Profile & Onboarding Management
+   */
+  
+  // Check if user has completed onboarding
+  checkOnboarding: async () => {
+    return await ipcRenderer.invoke('check-onboarding');
+  },
+
+  // Save user profile data (from resume)
+  saveProfile: async (profileData) => {
+    return await ipcRenderer.invoke('save-profile', profileData);
+  },
+
+  // Load user profile data
+  loadProfile: async () => {
+    return await ipcRenderer.invoke('load-profile');
+  },
+
+  // Save job description
+  saveJD: async (jdText) => {
+    return await ipcRenderer.invoke('save-jd', jdText);
+  },
+
+  // Load job description
+  loadJD: async () => {
+    return await ipcRenderer.invoke('load-jd');
+  },
+
+  // Mark onboarding as complete
+  completeOnboarding: async () => {
+    return await ipcRenderer.invoke('complete-onboarding');
+  },
+
+  /**
+   * Profile Management
+   */
+  getStoredProfile: async () => {
+    return await ipcRenderer.invoke('get-stored-profile');
+  },
+
+  clearProfile: async () => {
+    return await ipcRenderer.invoke('clear-profile');
+  },
+
+  /**
+   * Navigation API
+   */
+  loadChatUI: () => {
+    window.location.href = 'index-stt-only.html';
+  },
+
+  /**
+   * Resume Extraction
+   * Calls external API from main process (bypasses CSP)
+   */
+  extractResumeBuffer: async (fileData) => {
+    return await ipcRenderer.invoke('extract-resume-buffer', fileData);
   }
 });

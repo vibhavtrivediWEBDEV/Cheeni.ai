@@ -98,20 +98,11 @@ function parseAIResponse(text) {
  * @returns {Object} - Processed block
  */
 function processTextBlock(block) {
-  const content = block.content;
-  
-  // Check for inline code (single backticks)
-  // We'll convert these to styled spans in the renderer
-  const hasInlineCode = /`[^`]+`/.test(content);
-  
-  // Check for lists (markdown format)
-  const hasList = /^[\s]*[-*+]\s/.test(content) || /^[\s]*\d+\.\s/.test(content);
-  
   return {
     ...block,
-    hasInlineCode,
-    hasList,
-    content: content
+    hasInlineCode: /`[^`]+`/.test(block.content),
+    hasList: /^[\s]*[-*+]\s/.test(block.content) || /^[\s]*\d+\.\s/.test(block.content),
+    content: processMarkdown(block.content)   // ✅ Full HTML+markdown pipeline
   };
 }
 
@@ -184,13 +175,13 @@ function unescapeHtml(text) {
 /**
  * Process inline code in text (convert single backticks to styled spans)
  * @param {string} text - Text with potential inline code
+ * @param {boolean} alreadyEscaped - true if text is already HTML-escaped/processed
  * @returns {string} - HTML string with inline code styled
  */
-function processInlineCode(text) {
+function processInlineCode(text, alreadyEscaped = false) {
   if (!text) return '';
   
-  // Escape HTML first
-  let processed = escapeHtml(text);
+  let processed = alreadyEscaped ? text : escapeHtml(text);
   
   // Replace inline code `code` with <code class="inline-code">code</code>
   processed = processed.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
@@ -222,7 +213,7 @@ function processLists(text) {
         inList = true;
         listType = 'ul';
       }
-      html += `<li>${processInlineCode(ulMatch[2])}</li>`;
+      html += `<li>${processInlineCode(ulMatch[2], true)}</li>`;
     } else if (olMatch) {
       if (!inList || listType !== 'ol') {
         if (inList) html += `</${listType}>`;
@@ -230,13 +221,13 @@ function processLists(text) {
         inList = true;
         listType = 'ol';
       }
-      html += `<li>${processInlineCode(olMatch[2])}</li>`;
+      html += `<li>${processInlineCode(olMatch[2], true)}</li>`;
     } else {
       if (inList) {
         html += `</${listType}>`;
         inList = false;
       }
-      html += processInlineCode(line);
+      html += processInlineCode(line, true);
     }
   });
   
@@ -297,9 +288,6 @@ function processMarkdown(text) {
   
   // Lists
   processed = processLists(processed);
-  
-  // Inline code
-  processed = processInlineCode(processed);
   
   // Line breaks (preserve paragraph structure)
   processed = processed.replace(/\n\n+/g, '</p><p>');

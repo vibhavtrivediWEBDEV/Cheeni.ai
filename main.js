@@ -6,6 +6,9 @@
 
 const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const FormData = require('form-data');
+const axios = require('axios');
 const { chatWithGLM, testConnection } = require('./chat-service');
 const { captureDisplay, captureAllDisplays } = require('./src/services/screenshotService');
 
@@ -95,9 +98,18 @@ function createOverlayWindow(display) {
   }
 
   /**
-   * Load the STT-only UI (no TTS)
+   * Load the appropriate UI based on user configuration
+   * Check for onboarding or load main chat interface
    */
-  win.loadFile(path.join(__dirname, 'public', 'index-stt-only.html'));
+  checkOnboardingStatus().then(onboarded => {
+    if (onboarded) {
+      // Load main chat UI
+      win.loadFile(path.join(__dirname, 'public', 'index-stt-only.html'));
+    } else {
+      // Load onboarding UI
+      win.loadFile(path.join(__dirname, 'public', 'onboarding.html'));
+    }
+  });
 
   /**
    * Instant re-assertion on blur — ALL platforms, not just macOS
@@ -214,6 +226,24 @@ function closeAllOverlayWindows() {
   
   overlayWindows.clear();
   console.log('Closed all overlay windows');
+}
+
+/**
+ * Check if user has completed onboarding
+ * @returns {Promise<boolean>} - True if onboarded
+ */
+async function checkOnboardingStatus() {
+  try {
+    const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+    if (fs.existsSync(settingsPath)) {
+      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      return settings.onboarded === true;
+    }
+    return false;
+  } catch (error) {
+    console.error('Error checking onboarding:', error.message);
+    return false;
+  }
 }
 
 /**
@@ -334,6 +364,192 @@ function setupIPCHandlers() {
     } catch (error) {
       console.error('Screenshot error:', error.message);
       return { success: false, error: error.message };
+    }
+  });
+
+  /**
+   * Profile Storage Handlers
+   * Manages resume data and job description in userData directory
+   */
+  
+  // Check if user has completed onboarding
+  ipcMain.handle('check-onboarding', async () => {
+    try {
+      const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+      if (fs.existsSync(settingsPath)) {
+        const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+        return { onboarded: settings.onboarded || false };
+      }
+      return { onboarded: false };
+    } catch (error) {
+      console.error('Error checking onboarding:', error.message);
+      return { onboarded: false };
+    }
+  });
+
+  // Save profile data (from resume extraction)
+  ipcMain.handle('save-profile', async (event, profileData) => {
+    try {
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
+      console.log('✅ Profile saved to:', profilePath);
+      return { success: true };
+    } catch (error) {
+      console.error('Error saving profile:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Load profile data
+  ipcMain.handle('load-profile', async () => {
+    try {
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      if (fs.existsSync(profilePath)) {
+        const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+        return { success: true, profile };
+      }
+      return { success: false, error: 'No profile found' };
+    } catch (error) {
+      console.error('Error loading profile:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Save job description
+  ipcMain.handle('save-jd', async (event, jdText) => {
+    try {
+      const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
+      fs.writeFileSync(jdPath, jdText, 'utf8');
+      console.log('✅ Job description saved to:', jdPath);
+      return { success: true };
+    } catch (error) {
+      console.error('Error saving JD:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Load job description
+  ipcMain.handle('load-jd', async () => {
+    try {
+      const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
+      if (fs.existsSync(jdPath)) {
+        const jd = fs.readFileSync(jdPath, 'utf8');
+        return { success: true, jd };
+      }
+      return { success: false, error: 'No job description found' };
+    } catch (error) {
+      console.error('Error loading JD:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Mark onboarding as complete
+  ipcMain.handle('complete-onboarding', async () => {
+    try {
+      const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+      const settings = { onboarded: true, completedAt: new Date().toISOString() };
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf8');
+      console.log('✅ Onboarding completed');
+      return { success: true };
+    } catch (error) {
+      console.error('Error completing onboarding:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Get stored profile and JD
+  ipcMain.handle('get-stored-profile', async () => {
+    try {
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
+      
+      let profile = null;
+      let jobDescription = null;
+      
+      if (fs.existsSync(profilePath)) {
+        profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      }
+      
+      if (fs.existsSync(jdPath)) {
+        jobDescription = fs.readFileSync(jdPath, 'utf8');
+      }
+      
+      return { ok: true, profile, jobDescription };
+    } catch (error) {
+      console.error('Error loading stored profile:', error.message);
+      return { ok: false, error: error.message };
+    }
+  });
+
+  // Clear profile (for reset)
+  ipcMain.handle('clear-profile', async () => {
+    try {
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
+      const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+      
+      if (fs.existsSync(profilePath)) {
+        fs.unlinkSync(profilePath);
+      }
+      
+      if (fs.existsSync(jdPath)) {
+        fs.unlinkSync(jdPath);
+      }
+      
+      if (fs.existsSync(settingsPath)) {
+        fs.unlinkSync(settingsPath);
+      }
+      
+      console.log('✅ Profile cleared');
+      return { ok: true };
+    } catch (error) {
+      console.error('Error clearing profile:', error.message);
+      return { ok: false, error: error.message };
+    }
+  });
+
+  /**
+   * Resume Extraction Handler
+   * Calls external API from main process (bypasses CSP restrictions)
+   */
+  ipcMain.handle('extract-resume-buffer', async (event, fileData) => {
+    try {
+      console.log('📄 Extracting resume:', fileData.name);
+      
+      // Convert base64 buffer back to buffer
+      const buffer = Buffer.from(fileData.buffer, 'base64');
+      
+      // Create temporary file
+      const tempDir = app.getPath('temp');
+      const tempFilePath = path.join(tempDir, `resume-${Date.now()}-${fileData.name}`);
+      fs.writeFileSync(tempFilePath, buffer);
+      
+      // Create form data
+      const form = new FormData();
+      form.append('resume', fs.createReadStream(tempFilePath), {
+        filename: fileData.name,
+        contentType: fileData.type
+      });
+
+      const response = await axios.post('https://smarty-ai-ten.vercel.app/api/resumeextract', form, {
+        headers: {
+          ...form.getHeaders(),
+          'Accept': 'application/json'
+        },
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+        timeout: 30000
+      });
+
+      // Clean up temporary file
+      fs.unlinkSync(tempFilePath);
+
+      console.log('✅ Resume extracted successfully');
+      return { ok: true, data: response.data };
+    } catch (error) {
+      console.error('❌ Resume extraction failed:', error.message);
+      const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
+      return { ok: false, error: errorMsg };
     }
   });
 }

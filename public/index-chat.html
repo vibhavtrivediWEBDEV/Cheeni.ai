@@ -37,18 +37,48 @@
     #container {
       width: 100%;
       height: 100%;
-      background: rgba(12, 12, 14, 0.92);
+      background: rgba(12, 12, 14, 0.75);
       color: #f0f0f0;
       border-radius: 16px;
       padding: 0;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55),
-                  0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4),
+                  0 0 40px rgba(59, 130, 246, 0.1),
+                  0 0 0 1px rgba(255, 255, 255, 0.1) inset;
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      position: relative;
+    }
+
+    /**
+     * Premium Shimmer Effect
+     */
+    #container::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, 
+        transparent, 
+        rgba(255, 255, 255, 0.03), 
+        transparent
+      );
+      animation: shimmer 3s infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shimmer {
+      0% {
+        left: -100%;
+      }
+      100% {
+        left: 100%;
+      }
     }
 
     /**
@@ -71,7 +101,10 @@
       font-size: 15px;
       font-weight: 600;
       letter-spacing: 0.3px;
-      color: rgba(255, 255, 255, 0.95);
+      background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -183,10 +216,13 @@
      * Received Message (Other)
      */
     .message.received {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
       color: #f0f0f0;
       align-self: flex-start;
       border-bottom-left-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
     /**
@@ -194,6 +230,70 @@
      */
     .message-text {
       word-wrap: break-word;
+    }
+
+    /**
+     * Premium Highlighted Strong Text - Client Special
+     * Gradient gold/amber effect for bold text
+     */
+    .message-text strong {
+      background: linear-gradient(135deg, #ffd700 0%, #ffb347 50%, #ffd700 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-weight: 700;
+      text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+      position: relative;
+    }
+
+    .message-text strong::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 179, 71, 0.2));
+      border-radius: 4px;
+      padding: 2px 6px;
+      z-index: -1;
+    }
+
+    /**
+     * Premium Headers for Definition, Syntax, Example
+     */
+    .message-text h3 {
+      background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .message-text h2 {
+      background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 14px;
+      margin-bottom: 8px;
+    }
+
+    .message-text h1 {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 16px;
+      margin-bottom: 10px;
     }
 
     /**
@@ -253,10 +353,10 @@
     }
 
     /**
-     * Send Button
+     * Send Button - Premium
      */
     .send-btn {
-      background: rgba(59, 130, 246, 0.9);
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
       border: none;
       border-radius: 12px;
       height: 38px;
@@ -270,11 +370,29 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .send-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: left 0.5s;
+    }
+
+    .send-btn:hover::before {
+      left: 100%;
     }
 
     .send-btn:hover {
-      background: rgba(59, 130, 246, 1);
       transform: scale(1.02);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
     }
 
     .send-btn:active {

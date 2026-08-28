@@ -23,7 +23,7 @@
         #cheeni-container {
             width: 100vw;
             height: 100vh;
-            background: rgba(12, 12, 14, 0.95);
+            background: rgba(12, 12, 14, 0.75);
             backdrop-filter: blur(20px);
             border-radius: 12px;
             display: flex;
@@ -185,6 +185,40 @@
             color: #d5d5d5;
         }
 
+        /**
+         * Premium Highlighted Strong Text
+         */
+        .message-text strong {
+            background: linear-gradient(135deg, #ffd700 0%, #ffb347 50%, #ffd700 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .message-text h3 {
+            background: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 14px;
+            font-weight: 700;
+            margin-top: 12px;
+            margin-bottom: 6px;
+        }
+
+        .message-text h2 {
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 15px;
+            font-weight: 700;
+            margin-top: 14px;
+            margin-bottom: 8px;
+        }
+
         .message-meta {
             font-size: 10px;
             color: #666;
@@ -256,6 +290,8 @@
             
             <div class="control-buttons">
                 <button class="btn primary" id="btn-mic">🎙 Start Mic</button>
+                <button class="btn" id="btn-update-profile" title="Update Resume / JD">⚙️</button>
+                <button class="btn" id="btn-settings" title="Settings">🔧</button>
                 <button class="btn" id="btn-clear">Clear</button>
                 <button class="btn" id="btn-close">✕</button>
             </div>
@@ -334,7 +370,9 @@
             btnMic: document.getElementById('btn-mic'),
             btnSend: document.getElementById('btn-send'),
             btnClear: document.getElementById('btn-clear'),
-            btnClose: document.getElementById('btn-close')
+            btnClose: document.getElementById('btn-close'),
+            btnSettings: document.getElementById('btn-settings'),
+            btnUpdateProfile: document.getElementById('btn-update-profile')
         };
 
         /**
@@ -698,6 +736,21 @@
 
         elements.btnClose.addEventListener('click', () => {
             window.close();
+        });
+
+        // Update Profile button - return to onboarding
+        elements.btnUpdateProfile.addEventListener('click', async () => {
+            const confirm = window.confirm('This will allow you to update your resume and job description. Continue?');
+            if (confirm) {
+                // Clear current onboarding status to show the form again
+                await window.overlayAPI.clearProfile();
+                window.location.href = 'onboarding.html';
+            }
+        });
+
+        // Settings button - future settings page
+        elements.btnSettings.addEventListener('click', async () => {
+            window.alert('Settings page coming soon! Use ⚙️ button to update your profile.');
         });
 
         // Keyboard shortcut

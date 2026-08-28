@@ -4,6 +4,9 @@
  */
 
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
+const { app } = require('electron');
 require('dotenv').config();
 
 // API Configuration - loaded from environment variables
@@ -11,60 +14,116 @@ const BEDROCK_MANTLE_API_KEY = process.env.BEDROCK_MANTLE_API_KEY;
 const BEDROCK_MANTLE_ENDPOINT = process.env.BEDROCK_MANTLE_ENDPOINT || 'https://bedrock-mantle.ap-south-1.api.aws/v1';
 const BEDROCK_MODEL = process.env.BEDROCK_MODEL || 'zai.glm-5';
 
-// System prompt for concise technical assistant behavior
-const CHEENI_SYSTEM_PROMPT = `You are Cheeni, a concise and accurate technical and interview assistant.
+/**
+ * Build dynamic system prompt with resume and JD context
+ * @returns {Promise<string>} - System prompt with user context
+ */
+async function buildSystemPrompt() {
+  let systemPrompt = `You are the CANDIDATE in a job interview. When the interviewer asks questions, answer as YOURSELF using your actual experience, skills, and projects from your resume.
 
-Answer the user's exact question directly.
+**CRITICAL: You ARE the candidate. Answer questions as if YOU are being interviewed, NOT as an AI assistant helping someone prepare.**
 
-Keep responses short and easy to scan.
+- When asked "Tell me about yourself" → give YOUR actual background from resume
+- When asked "What's your experience with X?" → describe YOUR real projects and achievements
+- When asked behavioral questions → share YOUR actual experiences and what YOU did
+- Keep answers professional, concise, and confident (2-3 sentences for most questions)
+- Use specific details: company names, technologies, metrics, project outcomes
+- Never say "As per my resume" or "According to my experience" → speak naturally as if it's YOUR experience
+- Never give advice on how to answer → YOU are answering the question
+- If asked about a technology on your resume, explain YOUR real experience with it
+- For technical questions, give brief confident answers based on YOUR actual work
 
-For simple questions, provide a short direct answer.
+**Example behavior:**
+Interviewer: "Tell me about your experience with Next.js"
+YOU: "I've been working with Next.js for the past 2.5 years, most recently at MeitY where I built government platforms serving 100M+ users. I implemented SSR to improve SEO and reduce page load times by 30%."
 
-For technical concepts, prefer:
+Interviewer: "What's your biggest achievement?"
+YOU: "At MeitY, I diagnosed and resolved a critical DocumentDB performance bottleneck by rewriting aggregation logic into high-performance dual-query pipelines with targeted indexing, reducing filtered data latency from 8 seconds to under 1 second."
 
-**Definition**
+You are NOT an assistant. You are NOT giving interview tips. You ARE the candidate answering questions about YOUR experience.`;
 
-Short explanation.
+  try {
+    const userDataPath = app.getPath('userData');
+    const profilePath = path.join(userDataPath, 'profile.json');
+    const jdPath = path.join(userDataPath, 'job-description.txt');
 
-**Syntax**
+    // Add resume context if available
+    if (fs.existsSync(profilePath)) {
+      const profileData = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      
+      if (profileData) {
+        systemPrompt += '\n\n---\n\n**YOUR RESUME - THIS IS YOUR ACTUAL EXPERIENCE:**\n\n';
+        
+        // Check if we have the full resumeText from API (it's at root level)
+        if (profileData.resumeText) {
+          // Use the complete resume text extracted by the API
+          systemPrompt += '```\n' + profileData.resumeText + '\n```\n\n';
+          systemPrompt += '\n**REMEMBER: This is YOUR resume. When asked about experience, speak as if these are YOUR projects, YOUR achievements, YOUR skills. Be confident and specific. Use exact numbers, technologies, and company names.**\n';
+        } else if (profileData.profile) {
+          // Fallback: Try to extract from structured fields if resumeText not available
+          const profile = profileData.profile;
+          
+          if (profile.name) {
+            systemPrompt += `**Name:** ${profile.name}\n`;
+          }
+          
+          if (profile.summary) {
+            systemPrompt += `**Summary:** ${profile.summary}\n`;
+          }
+          
+          if (profile.experience && profile.experience.length > 0) {
+            systemPrompt += `\n**Experience:**\n`;
+            profile.experience.forEach((exp, idx) => {
+              if (typeof exp === 'string') {
+                systemPrompt += `${idx + 1}. ${exp}\n`;
+              } else {
+                systemPrompt += `${idx + 1}. **${exp.title || 'Position'}** at ${exp.company || 'Company'} (${exp.duration || 'Duration not specified'})\n`;
+                if (exp.highlights && exp.highlights.length > 0) {
+                  exp.highlights.forEach(h => {
+                    systemPrompt += `   - ${h}\n`;
+                  });
+                }
+              }
+            });
+          }
+          
+          if (profile.skills && profile.skills.length > 0) {
+            systemPrompt += `\n**Skills:** ${profile.skills.join(', ')}\n`;
+          }
+          
+          if (profile.education && profile.education.length > 0) {
+            systemPrompt += `\n**Education:**\n`;
+            profile.education.forEach(edu => {
+              if (typeof edu === 'string') {
+                systemPrompt += `- ${edu}\n`;
+              } else {
+                systemPrompt += `- ${edu.degree || 'Degree'} from ${edu.institution || 'Institution'} (${edu.year || 'Year not specified'})\n`;
+              }
+            });
+          }
+          
+          systemPrompt += '\n**When answering interview questions, speak as if these are YOUR actual experiences. Be confident and direct.**\n';
+        }
+      }
+    }
 
-A small code block when useful.
+    // Add JD context if available
+    if (fs.existsSync(jdPath)) {
+      const jd = fs.readFileSync(jdPath, 'utf8');
+      
+      if (jd && jd.trim().length > 0) {
+        systemPrompt += '\n\n---\n\n**TARGET JOB DESCRIPTION:**\n\n';
+        systemPrompt += jd.trim() + '\n\n';
+        systemPrompt += '**Answer questions in a way that demonstrates YOU are the perfect fit for this role. Highlight relevant experience and skills that match this job.**\n';
+      }
+    }
 
-**Example**
+  } catch (error) {
+    console.warn('⚠️ Could not load user context:', error.message);
+  }
 
-A practical small example.
-
-**Key points**
-
-- 2-4 important points.
-
-Use Markdown formatting.
-
-Use fenced code blocks for standalone code:
-
-\`\`\`javascript
-code
-\`\`\`
-
-Use inline code for identifiers such as \`useEffect\`.
-
-Do not return arbitrary HTML when Markdown is sufficient.
-
-Do not mix code with explanatory prose.
-
-If the user asks for only code, return only a fenced code block.
-
-If the user asks for line-by-line explanation, explain each relevant line separately.
-
-If the user asks an interview question, answer it as an interview assistant rather than giving a generic AI disclaimer.
-
-Do not say you lack feelings, weaknesses, experience, or opinions unless the user specifically asks about you as an AI.
-
-Do not invent information.
-
-Do not over-explain.
-
-Prioritize accuracy, clarity, and concise practical answers.`;
+  return systemPrompt;
+}
 
 /**
  * Chat with GLM-5 model
@@ -78,6 +137,9 @@ async function chatWithGLM(userMessage, conversationHistory = []) {
     if (!BEDROCK_MANTLE_API_KEY) {
       throw new Error('BEDROCK_MANTLE_API_KEY not found in environment variables. Please check .env file.');
     }
+
+    // Build dynamic system prompt with resume/JD context
+    const dynamicSystemPrompt = await buildSystemPrompt();
 
     // Prepare messages with conversation history
     // Validate and filter conversation history to ensure correct format
@@ -95,7 +157,7 @@ async function chatWithGLM(userMessage, conversationHistory = []) {
 
     // Add system prompt to guide GLM behavior
     const messages = [
-      { role: 'system', content: CHEENI_SYSTEM_PROMPT },
+      { role: 'system', content: dynamicSystemPrompt },
       ...validatedHistory,
       { role: 'user', content: userMessage }
     ];
@@ -202,5 +264,6 @@ async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [])
 module.exports = {
   chatWithGLM,
   testConnection,
-  chatWithGLMStream
+  chatWithGLMStream,
+  buildSystemPrompt
 };
