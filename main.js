@@ -391,11 +391,20 @@ function setupIPCHandlers() {
    */
   ipcMain.handle('glm-chat', async (event, data) => {
     try {
-      const { message, conversationHistory } = data;
-      const response = await chatWithGLM(message, conversationHistory);
+      const { message, conversationHistory, language } = data;
+      
+      console.log('📋 GLM Chat Handler:');
+      console.log('   User message:', message.substring(0, 100));
+      console.log('   History length:', conversationHistory ? conversationHistory.length : 0);
+      console.log('   Language:', language || 'en');
+      
+      const response = await chatWithGLM(message, conversationHistory, language);
+      
+      console.log('✅ GLM Response:', response.substring(0, 100));
+      
       return { success: true, response };
     } catch (error) {
-      console.error('GLM-5 chat error:', error.message);
+      console.error('❌ GLM-5 chat error:', error.message);
       return { success: false, error: error.message };
     }
   });
@@ -684,7 +693,8 @@ except Exception as e:
       dictationActive = true;
       
       const { spawn } = require('child_process');
-      sttProcess = spawn('python3', ['-c', pythonScript], {
+      // Use full path for GUI app (no PATH inheritance)
+      sttProcess = spawn('/usr/bin/python3', ['-c', pythonScript], {
         stdio: ['ignore', 'pipe', 'pipe']
       });
       
@@ -823,8 +833,10 @@ except Exception as e:
    */
   ipcMain.handle('capture-screenshot-ocr', async () => {
     return new Promise((resolve) => {
-      const scriptPath = path.join(__dirname, 'scripts', 'screenshot_ocr.py');
-      const pythonProcess = spawn('python3', [scriptPath]);
+      // Use improved OCR script with better error handling
+      const scriptPath = path.join(__dirname, 'scripts', 'screenshot_ocr_alt.py');
+      // Use full path for GUI app (no PATH inheritance)
+      const pythonProcess = spawn('/usr/bin/python3', [scriptPath]);
 
       let output = '';
       let errorOutput = '';
@@ -835,22 +847,53 @@ except Exception as e:
 
       pythonProcess.stderr.on('data', (data) => {
         errorOutput += data.toString();
+        console.log('📝 OCR stderr:', data.toString());
       });
 
       pythonProcess.on('close', (code) => {
+        console.log(`📸 OCR script exited with code ${code}`);
+        console.log(`📝 OCR output length: ${output.length} characters`);
+        console.log(`📝 OCR raw output: "${output.substring(0, 200)}"`);
+        
         if (code !== 0) {
           console.error('❌ OCR failed:', errorOutput);
-          resolve({ success: false, error: errorOutput || 'Python script failed' });
+          
+          // Check if it's a tesseract installation issue
+          if (errorOutput.includes('tesseract is not installed') || 
+              errorOutput.includes('not found') ||
+              errorOutput.includes('TesseractNotFoundError')) {
+            resolve({ 
+              success: false, 
+              error: 'Tesseract OCR not installed. Run: brew install tesseract\nOr see: TESSERACT_FIX_NOW.md'
+            });
+          } else {
+            resolve({ success: false, error: errorOutput || 'Python script failed' });
+          }
           return;
         }
+        
         try {
           const result = JSON.parse(output);
-          console.log('✅ OCR extracted text:', result.text?.substring(0, 100) + '...');
+          console.log('✅ OCR result:', JSON.stringify(result).substring(0, 200));
+          if (result.text) {
+            console.log('✅ OCR extracted text:', result.text.substring(0, 100) + '...');
+          } else {
+            console.log('⚠️ OCR found no text in screenshot');
+          }
           resolve(result);
         } catch (e) {
           console.error('❌ Failed to parse OCR output:', output);
-          resolve({ success: false, error: 'Failed to parse OCR output' });
+          resolve({ success: false, error: 'Failed to parse OCR output: ' + output });
         }
+      });
+
+      // Handle spawn errors
+      pythonProcess.on('error', (err) => {
+        console.error('❌ Failed to start OCR process:', err);
+        resolve({ 
+          success: false, 
+          error: 'Failed to start OCR. Make sure Python 3 is installed.' 
+        });
       });
     });
   });
@@ -865,7 +908,8 @@ except Exception as e:
       fs.writeFileSync(tempPath, Buffer.from(audioBuffer));
 
       const scriptPath = path.join(__dirname, 'scripts', 'transcribe.py');
-      const pythonProcess = spawn('python3', [scriptPath, tempPath]);
+      // Use full path for GUI app (no PATH inheritance)
+      const pythonProcess = spawn('/usr/bin/python3', [scriptPath, tempPath]);
 
       let output = '';
       let errorOutput = '';
@@ -890,6 +934,62 @@ except Exception as e:
         }
       });
     });
+  });
+
+  /**
+   * Get desktop sources for system audio capture
+   * Returns available windows/screens
+   */
+  ipcMain.handle('get-desktop-sources', async (event) => {
+    try {
+      console.log('🔍 [Main] get-desktop-sources called, attempting desktopCapturer.getSources()');
+      
+      const sources = await desktopCapturer.getSources({ 
+        types: ['window', 'screen'],
+        fetchWindowIcons: false,
+        thumbnailSize: { width: 150, height: 150 }
+      });
+      
+      console.log(`✅ [Main] Found ${sources.length} desktop sources`);
+      const mappedSources = sources.map(source => ({
+        id: source.id,
+        name: source.name,
+        thumbnail: source.thumbnail.toDataURL()
+      }));
+      
+      console.log(`✅ [Main] Returning ${mappedSources.length} mapped sources`);
+      return mappedSources;
+    } catch (error) {
+      console.error('❌ [Main] Failed to get desktop sources:', error);
+      console.error('❌ [Main] Error stack:', error.stack);
+      return { error: error.message || String(error) };
+    }
+  });
+
+  /**
+   * Check Screen Recording permission status
+   */
+  ipcMain.handle('check-screen-permission', async () => {
+    if (process.platform !== 'darwin') {
+      return { granted: true };
+    }
+    
+    const status = systemPreferences.getMediaAccessStatus('screen');
+    console.log('🔍 Screen Recording permission status:', status);
+    console.log('✅ Permission granted:', status === 'granted');
+    
+    return { 
+      granted: status === 'granted',
+      status: status 
+    };
+  });
+
+  /**
+   * Open System Preferences > Screen Recording
+   */
+  ipcMain.handle('open-screen-permission-settings', async () => {
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    return { success: true };
   });
 }
 

@@ -19,8 +19,31 @@
     "screen-share",
     "always-on-top"
   ],
-  "author": "",
+  "author": "Hypervision",
+  "homepage": "https://hypervision.co.in",
   "license": "MIT",
+  "build": {
+    "appId": "co.in.hypervision.invisible-overlay",
+    "productName": "Invisible Overlay",
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "public/icon.icns",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["x64", "arm64"]
+        }
+      ]
+    }
+  },
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"

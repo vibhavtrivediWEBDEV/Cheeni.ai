@@ -167,6 +167,83 @@
     }
 
     /**
+     * Language Selector Button (Header Bar)
+     */
+    .language-selector {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: none;
+      background: rgba(139, 92, 246, 0.15);
+      color: #a78bfa;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-app-region: no-drag;
+      margin-left: 8px;
+    }
+
+    .language-selector:hover {
+      background: rgba(139, 92, 246, 0.3);
+      transform: scale(1.1);
+    }
+
+    .language-selector:active {
+      transform: scale(0.96);
+    }
+
+    /* Language Dropdown */
+    .language-dropdown {
+      position: absolute;
+      top: 32px;
+      left: 0;
+      background: rgba(12, 12, 14, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 0;
+      min-width: 120px;
+      display: none;
+      flex-direction: column;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+    }
+
+    .language-selector.active .language-dropdown {
+      display: flex;
+    }
+
+    .language-option {
+      padding: 8px 14px;
+      font-size: 12px;
+      color: #f0f0f0;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .language-option:hover {
+      background: rgba(139, 92, 246, 0.2);
+    }
+
+    .language-option.active {
+      background: rgba(139, 92, 246, 0.3);
+      color: #a78bfa;
+    }
+
+    .language-flag {
+      font-size: 14px;
+    }
+
+    /**
      * Message Toggle Button (Header Bar)
      */
     .message-toggle {
@@ -501,6 +578,36 @@
           <span>🤖</span>
           <span>Interview Bot</span>
         </div>
+        <!-- Language Selector -->
+        <div class="language-selector" id="languageSelector" title="Select language">
+          EN
+          <div class="language-dropdown">
+            <div class="language-option active" data-lang="en" data-flag="🇬🇧">
+              <span class="language-flag">🇬🇧</span>
+              <span>English</span>
+            </div>
+            <div class="language-option" data-lang="hi" data-flag="🇮🇳">
+              <span class="language-flag">🇮🇳</span>
+              <span>हिंदी</span>
+            </div>
+            <div class="language-option" data-lang="hinglish" data-flag="🇮🇳">
+              <span class="language-flag">🇮🇳</span>
+              <span>Hinglish</span>
+            </div>
+            <div class="language-option" data-lang="pt" data-flag="🇵🇹">
+              <span class="language-flag">🇵🇹</span>
+              <span>Português</span>
+            </div>
+            <div class="language-option" data-lang="es" data-flag="🇪🇸">
+              <span class="language-flag">🇪🇸</span>
+              <span>Español</span>
+            </div>
+            <div class="language-option" data-lang="zh" data-flag="🇨🇳">
+              <span class="language-flag">🇨🇳</span>
+              <span>中文</span>
+            </div>
+          </div>
+        </div>
         <!-- Message Toggle Button (Show/Hide All Messages) -->
         <button class="message-toggle" id="messageToggle" title="Toggle all messages">
           👁️
@@ -545,9 +652,12 @@
     let messages = [];
     let messageIdCounter = 0;
     let showAllMessages = false; // By default, show only last message
+    let selectedLanguage = 'en'; // Default language
 
     // DOM Elements
     const messagesContainer = document.getElementById('messagesContainer');
+    const languageSelector = document.getElementById('languageSelector');
+    const languageOptions = document.querySelectorAll('.language-option');
     const emptyState = document.getElementById('emptyState');
     const messageInput = document.getElementById('messageInput');
     const sendBtn = document.getElementById('sendBtn');
@@ -680,8 +790,8 @@
             content: msg.text
           }));
 
-        // Call GLM-5 API through preload
-        const result = await window.overlayAPI.glmChat(userMessage, conversationHistory);
+        // Call GLM-5 API through preload with language parameter
+        const result = await window.overlayAPI.glmChat(userMessage, conversationHistory, selectedLanguage);
         
         console.log('✅ GLM-5 response:', result);
 
@@ -954,6 +1064,54 @@
       
       console.log(`📩 Messages: ${showAllMessages ? 'Showing all' : 'Showing last only'}`);
     }
+
+    /**
+     * Language Selector Functions
+     */
+    function toggleLanguageDropdown() {
+      languageSelector.classList.toggle('active');
+    }
+
+    function selectLanguage(lang, flag) {
+      selectedLanguage = lang;
+      
+      // Update button text
+      const langText = lang.toUpperCase();
+      languageSelector.firstChild.textContent = langText;
+      
+      // Update active state
+      languageOptions.forEach(opt => {
+        opt.classList.remove('active');
+        if (opt.dataset.lang === lang) {
+          opt.classList.add('active');
+        }
+      });
+      
+      // Close dropdown
+      languageSelector.classList.remove('active');
+      
+      console.log(`🌐 Language changed to: ${lang.toUpperCase()}`);
+    }
+
+    // Language selector event listeners
+    languageSelector.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleLanguageDropdown();
+    });
+
+    languageOptions.forEach(option => {
+      option.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const lang = option.dataset.lang;
+        const flag = option.dataset.flag;
+        selectLanguage(lang, flag);
+      });
+    });
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', () => {
+      languageSelector.classList.remove('active');
+    });
 
     /**
      * Update message visibility based on toggle state

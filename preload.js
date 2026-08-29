@@ -78,10 +78,11 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    * Send message to GLM-5 and get AI response
    * @param {string} message - User's message
    * @param {Array} conversationHistory - Previous messages for context
+   * @param {string} language - Selected language (en, hi, hinglish, pt, es, zh)
    * @returns {Promise<Object>} - Object with success status and response/error
    */
-  glmChat: async (message, conversationHistory = []) => {
-    return await ipcRenderer.invoke('glm-chat', { message, conversationHistory });
+  glmChat: async (message, conversationHistory = [], language = 'en') => {
+    return await ipcRenderer.invoke('glm-chat', { message, conversationHistory, language });
   },
 
   /**
@@ -199,5 +200,27 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   },
   
   // Whisper transcription
-  transcribeAudio: (audioBuffer) => ipcRenderer.invoke('transcribe-audio', audioBuffer)
+  transcribeAudio: (audioBuffer) => ipcRenderer.invoke('transcribe-audio', audioBuffer),
+  
+  /**
+   * System Audio Capture
+   * Get available audio/video sources for capturing system audio
+   */
+  getSystemAudioSources: async () => {
+    return await ipcRenderer.invoke('get-desktop-sources');
+  },
+  
+  /**
+   * Check Screen Recording permission
+   */
+  checkScreenPermission: async () => {
+    return await ipcRenderer.invoke('check-screen-permission');
+  },
+  
+  /**
+   * Open System Preferences > Screen Recording
+   */
+  openScreenPermissionSettings: async () => {
+    return await ipcRenderer.invoke('open-screen-permission-settings');
+  }
 });
