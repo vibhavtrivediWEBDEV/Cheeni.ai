@@ -250,6 +250,35 @@
         -webkit-app-region: no-drag;
     }
 
+    .opacity-control {
+        width: 78px;
+        height: 34px;
+        padding: 0 7px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid rgba(255,255,255,0.11);
+        border-radius: 9px;
+        background: rgba(255,255,255,0.045);
+        -webkit-app-region: no-drag;
+    }
+
+    .opacity-control input {
+        width: 45px;
+        height: 14px;
+        margin: 0;
+        accent-color: #7db7ff;
+        cursor: pointer;
+    }
+
+    .opacity-value {
+        min-width: 22px;
+        color: rgba(255,255,255,0.72);
+        font-size: 9px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
     .btn {
         height: 34px;
 
@@ -528,6 +557,15 @@
         overflow: hidden;
 
         background: transparent;
+    }
+
+    html.compact-mode #main-content {
+        display: none;
+    }
+
+    html.compact-mode #control-bar {
+        height: 100vh;
+        border-bottom: 0;
     }
 
 
@@ -987,6 +1025,12 @@
         display: block;
     }
 
+    .error-banner.success {
+        background: rgba(99,230,164,0.10);
+        border-color: rgba(99,230,164,0.24);
+        color: rgba(170,255,211,0.94);
+    }
+
 
     /* =========================================================
        SCROLLBAR — ULTRA SUBTLE
@@ -1030,12 +1074,70 @@
             padding: 0 10px;
         }
 
+        #mic-status {
+            display: none;
+        }
+
         .control-buttons {
-            gap: 5px;
+            gap: 2px;
+        }
+
+        .control-buttons > * {
+            flex: 0 0 28px;
+            width: 28px;
+            min-width: 28px;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        .control-buttons > .opacity-control {
+            flex-basis: 62px;
+            width: 62px;
+            min-width: 62px;
+            padding: 0 5px;
+            gap: 3px;
+        }
+
+        .opacity-control input {
+            width: 34px;
         }
 
         .btn {
-            padding: 0 9px;
+            padding: 0;
+        }
+
+        #btn-mic,
+        #btn-system-audio-capture,
+        #btn-clear {
+            padding: 0;
+            font-size: 0;
+        }
+
+        #btn-mic::before {
+            content: '🎙';
+            font-size: 14px;
+        }
+
+        #btn-mic.danger::before {
+            content: '🔴';
+        }
+
+        #btn-system-audio-capture::before {
+            content: '🔊';
+            font-size: 14px;
+        }
+
+        #btn-system-audio-capture.danger::before {
+            content: '🔴';
+        }
+
+        #btn-system-audio-capture:disabled::before {
+            content: '⏳';
+        }
+
+        #btn-clear::before {
+            content: '⌫';
+            font-size: 16px;
         }
 
         #chat-messages {
@@ -1046,9 +1148,337 @@
             padding: 12px;
         }
     }
+    
+    /* =========================================================
+       ONBOARDING MODAL STYLES
+       ========================================================= */
+    .onboarding-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 10000;
+    }
+    
+    .onboarding-content {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        border-radius: 16px;
+        padding: 40px;
+        max-width: 500px;
+        width: 90%;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .onboarding-content h2 {
+        color: #fff;
+        margin: 0 0 10px 0;
+        font-size: 28px;
+        text-align: center;
+    }
+    
+    .onboarding-content p {
+        color: #888;
+        text-align: center;
+        margin-bottom: 30px;
+    }
+    
+    .onboarding-step {
+        display: none;
+    }
+    
+    .onboarding-step.active {
+        display: block;
+    }
+    
+    .onboarding-language-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+    
+    .onboarding-lang-option {
+        background: rgba(255, 255, 255, 0.05);
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 15px 10px;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+    }
+    
+    .onboarding-lang-option:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: #4CAF50;
+    }
+    
+    .onboarding-lang-option.selected {
+        background: rgba(76, 175, 80, 0.2);
+        border-color: #4CAF50;
+    }
+    
+    .lang-flag {
+        font-size: 32px;
+        display: block;
+        margin-bottom: 8px;
+    }
+    
+    .lang-name {
+        color: #fff;
+        font-size: 14px;
+    }
+    
+    .onboarding-textarea {
+        width: 100%;
+        height: 120px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 8px;
+        color: #fff;
+        padding: 15px;
+        font-size: 14px;
+        resize: none;
+        margin-bottom: 20px;
+        font-family: inherit;
+    }
+    
+    .onboarding-textarea:focus {
+        outline: none;
+        border-color: #4CAF50;
+    }
+    
+    .onboarding-buttons {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+    }
+    
+    .onboarding-btn {
+        flex: 1;
+        padding: 14px 24px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    
+    .onboarding-btn-primary {
+        background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+        color: #fff;
+    }
+    
+    .onboarding-btn-primary:hover {
+        background: linear-gradient(135deg, #45a049 0%, #3d8b40 100%);
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(76, 175, 80, 0.4);
+    }
+    
+    .onboarding-btn-secondary {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+    
+    .onboarding-btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.15);
+    }
+    
+    .permission-item {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    
+    .permission-icon {
+        font-size: 32px;
+    }
+    
+    .permission-text h4 {
+        color: #fff;
+        margin: 0 0 5px 0;
+        font-size: 14px;
+    }
+    
+    .permission-text p {
+        color: #888;
+        margin: 0;
+        font-size: 12px;
+        text-align: left;
+    }
+    
+    .permission-status {
+        margin-left: auto;
+        font-size: 24px;
+    }
+    
+    .file-upload-area {
+        border: 2px dashed rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        padding: 30px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-bottom: 15px;
+    }
+    
+    .file-upload-area:hover {
+        border-color: #4CAF50;
+        background: rgba(76, 175, 80, 0.05);
+    }
+    
+    .file-upload-area input {
+        display: none;
+    }
+    
+    .upload-icon {
+        font-size: 48px;
+        margin-bottom: 10px;
+    }
+    
+    .upload-text {
+        color: #888;
+        font-size: 14px;
+    }
+    
+    .uploaded-file {
+        background: rgba(76, 175, 80, 0.1);
+        border: 1px solid #4CAF50;
+        border-radius: 8px;
+        padding: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 15px;
+    }
+    
+    .uploaded-file-name {
+        color: #fff;
+        flex: 1;
+    }
+    
+    .uploaded-file-remove {
+        color: #ff5252;
+        cursor: pointer;
+        font-size: 20px;
+    }
 </style>
 </head>
 <body>
+    <!-- Onboarding Modal -->
+    <div id="onboarding-modal" class="onboarding-modal">
+        <div class="onboarding-content">
+            <!-- Step 1: Permissions -->
+            <div class="onboarding-step active" id="step-permissions">
+                <h2>🔐 Permissions Required</h2>
+                <p>Grant permissions to use all features</p>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🎙️</div>
+                    <div class="permission-text">
+                        <h4>Microphone Access</h4>
+                        <p>Required for voice input and STT</p>
+                    </div>
+                    <div class="permission-status" id="perm-mic">⏳</div>
+                </div>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🖥️</div>
+                    <div class="permission-text">
+                        <h4>Screen Recording</h4>
+                        <p>Required for screen capture and system audio</p>
+                    </div>
+                    <div class="permission-status" id="perm-screen">⏳</div>
+                </div>
+                
+                <div class="onboarding-buttons">
+                    <button class="onboarding-btn onboarding-btn-primary" id="btn-grant-permissions">Grant Permissions</button>
+                </div>
+            </div>
+            
+            <!-- Step 2: Resume Upload -->
+            <div class="onboarding-step" id="step-resume">
+                <h2>📄 Upload Resume</h2>
+                <p>Upload your resume or paste text</p>
+                
+                <div class="file-upload-area" id="resume-upload-area">
+                    <input type="file" id="resume-file-input" accept=".pdf,.txt,.doc,.docx">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Click to upload PDF, TXT, or DOC file</div>
+                </div>
+                
+                <div id="uploaded-resume" style="display: none;"></div>
+                
+                <div class="onboarding-textarea" id="resume-text" placeholder="Or paste your resume text here..."></div>
+                
+                <div class="onboarding-buttons">
+                    <button class="onboarding-btn onboarding-btn-secondary" id="btn-back-resume">Back</button>
+                    <button class="onboarding-btn onboarding-btn-primary" id="btn-next-resume">Next</button>
+                </div>
+            </div>
+            
+            <!-- Step 3: Language Selection -->
+            <div class="onboarding-step" id="step-language">
+                <h2>🌐 Select Language</h2>
+                <p>Choose your preferred language</p>
+                
+                <div class="onboarding-language-grid">
+                    <div class="onboarding-lang-option selected" data-lang="en">
+                        <span class="lang-flag">🇬🇧</span>
+                        <span class="lang-name">English</span>
+                    </div>
+                    <div class="onboarding-lang-option" data-lang="hi">
+                        <span class="lang-flag">🇮🇳</span>
+                        <span class="lang-name">हिंदी</span>
+                    </div>
+                    <div class="onboarding-lang-option" data-lang="hinglish">
+                        <span class="lang-flag">🇮🇳</span>
+                        <span class="lang-name">Hinglish</span>
+                    </div>
+                    <div class="onboarding-lang-option" data-lang="pt">
+                        <span class="lang-flag">🇵🇹</span>
+                        <span class="lang-name">Português</span>
+                    </div>
+                    <div class="onboarding-lang-option" data-lang="es">
+                        <span class="lang-flag">🇪🇸</span>
+                        <span class="lang-name">Español</span>
+                    </div>
+                    <div class="onboarding-lang-option" data-lang="zh">
+                        <span class="lang-flag">🇨🇳</span>
+                        <span class="lang-name">中文</span>
+                    </div>
+                </div>
+                
+                <div class="onboarding-buttons">
+                    <button class="onboarding-btn onboarding-btn-secondary" id="btn-back-language">Back</button>
+                    <button class="onboarding-btn onboarding-btn-primary" id="btn-next-language">Next</button>
+                </div>
+            </div>
+            
+            <!-- Step 4: Job Description -->
+            <div class="onboarding-step" id="step-job">
+                <h2>💼 Job Description</h2>
+                <p>Paste the job description (optional)</p>
+                
+                <div class="onboarding-textarea" id="job-description" placeholder="Paste job description here..."></div>
+                
+                <div class="onboarding-buttons">
+                    <button class="onboarding-btn onboarding-btn-secondary" id="btn-back-job">Back</button>
+                    <button class="onboarding-btn onboarding-btn-primary" id="btn-start-interview">Start Interview</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="cheeni-container">
         <!-- Control Bar -->
         <div id="control-bar">
@@ -1089,9 +1519,17 @@
                     </div>
                 </div>
                 <button class="message-toggle" id="messageToggle" title="Toggle all messages">👁️</button>
-                <button class="btn primary" id="btn-mic" title="Use default microphone">🎙 Mic</button>
-                <button class="btn" id="btn-system-audio-capture" title="Capture System Audio (BlackHole)">🔊 System Audio</button>
-                <button class="btn" id="btn-screenshot" title="Capture & Analyze Screen">📸</button>
+                <button class="btn primary" id="btn-mic" title="Toggle microphone (⌘⇧M)">🎙 Mic</button>
+                <button class="btn" id="btn-system-audio-capture" title="Toggle system audio (⌘⇧A)">🔊 System Audio</button>
+                <button class="btn" id="btn-screenshot" title="Capture & analyze screen (⌘S)">📸</button>
+                <button class="btn" id="btn-move-left" title="Move overlay left (⌘←)">←</button>
+                <button class="btn" id="btn-move-right" title="Move overlay right (⌘→)">→</button>
+                <button class="btn" id="btn-compact" title="Show controls only (⌘-)">−</button>
+                <button class="btn" id="btn-expand" title="Show full conversation (⌘=)">□</button>
+                <label class="opacity-control" title="Window opacity (⌘↑ / ⌘↓)">
+                    <input id="opacity-slider" type="range" min="20" max="100" step="10" value="100" aria-label="Window opacity">
+                    <span class="opacity-value" id="opacity-value">100%</span>
+                </label>
                 <button class="btn" id="btn-update-profile" title="Update Resume / JD">⚙️</button>
                 <button class="btn" id="btn-settings" title="Settings">🔧</button>
                 <button class="btn" id="btn-clear">Clear</button>
@@ -1151,6 +1589,8 @@
         };
 
         // State
+        const supportedLanguages = ['en', 'hi', 'hinglish', 'pt', 'es', 'zh'];
+        const storedLanguage = localStorage.getItem('selectedLanguage');
         const state = {
             conversationHistory: [],
             speechSupported: false,
@@ -1161,7 +1601,7 @@
             errorCount: 0,
             partialTranscript: '',
             showAllMessages: false, // By default, show only last message
-            selectedLanguage: 'en', // Selected language for GLM responses
+            selectedLanguage: supportedLanguages.includes(storedLanguage) ? storedLanguage : 'en',
             debounceTimer: null,
             lastTranscript: ''
         };
@@ -1180,6 +1620,12 @@
             btnMic: document.getElementById('btn-mic'),
             btnSystemAudioCapture: document.getElementById('btn-system-audio-capture'),
             btnScreenshot: document.getElementById('btn-screenshot'),
+            btnMoveLeft: document.getElementById('btn-move-left'),
+            btnMoveRight: document.getElementById('btn-move-right'),
+            btnCompact: document.getElementById('btn-compact'),
+            btnExpand: document.getElementById('btn-expand'),
+            opacitySlider: document.getElementById('opacity-slider'),
+            opacityValue: document.getElementById('opacity-value'),
             btnSend: document.getElementById('btn-send'),
             btnClear: document.getElementById('btn-clear'),
             btnClose: document.getElementById('btn-close'),
@@ -1196,8 +1642,44 @@
          */
         let mediaRecorder = null;
         let audioChunks = [];
-        let systemAudioRecorder = null;
-        let systemAudioChunks = [];
+        let isSystemAudioCapturing = false;
+        let isSystemAudioBusy = false;
+        let systemAudioBufferQueue = [];
+
+        window.overlayAPI.onSystemAudioBuffer((audioBuffer) => {
+            systemAudioBufferQueue.push(new Uint8Array(audioBuffer));
+        });
+
+        async function processAllSystemAudio() {
+            const queuedBuffers = systemAudioBufferQueue;
+            systemAudioBufferQueue = [];
+
+            if (queuedBuffers.length === 0) {
+                elements.sttStatusText.textContent = 'No Audio Captured';
+                showNotification('No system audio was captured. Play meeting audio and try again.', 'error');
+                return;
+            }
+
+            const totalBytes = queuedBuffers.reduce((total, buffer) => total + buffer.byteLength, 0);
+            const mergedAudio = new Uint8Array(totalBytes);
+            let offset = 0;
+            for (const buffer of queuedBuffers) {
+                mergedAudio.set(buffer, offset);
+                offset += buffer.byteLength;
+            }
+
+            elements.sttStatusText.textContent = 'Transcribing...';
+            const transcription = await window.overlayAPI.transcribeAudio(mergedAudio.buffer, state.selectedLanguage);
+
+            if (transcription.success && transcription.text) {
+                addMessage('user', '🔊 [System]: ' + transcription.text, 'speech');
+                sendToGLM(transcription.text);
+                elements.sttStatusText.textContent = 'Whisper Ready';
+            } else {
+                elements.sttStatusText.textContent = 'Transcription Failed';
+                showNotification('System audio transcription failed: ' + (transcription.error || 'Unknown error'), 'error');
+            }
+        }
         
         async function initializeSpeech() {
             // Check if Whisper transcription is available
@@ -1245,7 +1727,7 @@
                     elements.glmStatusText.textContent = 'Transcribing...';
                     elements.sttStatusText.textContent = 'Processing...';
                     
-                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer);
+                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer, state.selectedLanguage);
 
                     if (result.success && result.text) {
                         addMessage('user', result.text, 'speech');
@@ -1411,6 +1893,7 @@
 
         function selectLanguage(lang, flag) {
             state.selectedLanguage = lang;
+            localStorage.setItem('selectedLanguage', lang);
             
             // Update button text
             const langText = lang.toUpperCase();
@@ -1516,12 +1999,20 @@
         /**
          * Show error
          */
-        function showError(message) {
+        let notificationTimer = null;
+
+        function showNotification(message, type = 'error') {
+            clearTimeout(notificationTimer);
             elements.errorBanner.textContent = message;
+            elements.errorBanner.classList.toggle('success', type === 'success');
             elements.errorBanner.classList.add('visible');
-            setTimeout(() => {
+            notificationTimer = setTimeout(() => {
                 elements.errorBanner.classList.remove('visible');
             }, 5000);
+        }
+
+        function showError(message) {
+            showNotification(message, 'error');
         }
 
         /**
@@ -1548,259 +2039,76 @@
             }
         });
 
-        // System audio state
-        let systemAudioStream = null;
-        
+        // System audio capture handler
         elements.btnSystemAudioCapture.addEventListener('click', async () => {
+            if (isSystemAudioBusy) return;
+            isSystemAudioBusy = true;
+
             // Check if already recording - STOP
-            if (systemAudioRecorder && systemAudioRecorder.state === 'recording') {
-                console.log('🛑 Stopping system audio capture...');
-                systemAudioRecorder.stop();
-                if (systemAudioStream) {
-                    systemAudioStream.getTracks().forEach(track => track.stop());
+            if (isSystemAudioCapturing) {
+                try {
+                    console.log('🛑 Stopping system audio capture...');
+                    isSystemAudioCapturing = false;
+                    elements.btnSystemAudioCapture.textContent = '⏳ Stopping...';
+                    elements.btnSystemAudioCapture.classList.remove('danger');
+                    elements.btnSystemAudioCapture.disabled = true;
+
+                    const result = await window.overlayAPI.stopSystemAudio();
+                    if (!result.success) {
+                        throw new Error(result.error || 'Could not stop system audio');
+                    }
+
+                    elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                    await processAllSystemAudio();
+                } catch (error) {
+                    console.error('❌ System audio stop error:', error);
+                    elements.sttStatusText.textContent = 'Stop Failed';
+                    showNotification('Failed to stop system audio: ' + error.message, 'error');
+                } finally {
+                    elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                    elements.btnSystemAudioCapture.disabled = false;
+                    isSystemAudioBusy = false;
                 }
-                elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
-                elements.sttStatusText.textContent = 'Whisper Ready';
                 return;
             }
             
             // START recording
             try {
-                // Get all audio input devices
-                const devices = await navigator.mediaDevices.enumerateDevices();
-                const audioInputs = devices.filter(d => d.kind === 'audioinput');
+                console.log('🎧 Starting Core Audio Tap capture...');
+                elements.btnSystemAudioCapture.textContent = '🔴 Stop Audio';
+                elements.btnSystemAudioCapture.classList.add('danger');
+                elements.sttStatusText.textContent = 'Capturing System Audio...';
+                systemAudioBufferQueue = [];
                 
-                console.log('🎤 Available audio input devices:', audioInputs.map(d => d.label));
+                // Use Core Audio Tap (no BlackHole required)
+                const result = await window.overlayAPI.startSystemAudio();
                 
-                // Find BlackHole device
-                const blackholeDevice = audioInputs.find(d => d.label.includes('BlackHole'));
-                
-                if (!blackholeDevice) {
-                    // Show BlackHole setup instructions
-                    showBlackHoleSetupModal();
-                    return;
+                if (result.success) {
+                    console.log('✅ System audio capture started via Core Audio Tap');
+                    isSystemAudioCapturing = true;
+                    elements.sttStatusText.textContent = '🎵 Recording System Audio...';
+                    showNotification('System audio capture started', 'success');
+                } else {
+                    console.error('❌ Failed to start audio capture:', result.error);
+                    elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                    elements.btnSystemAudioCapture.classList.remove('danger');
+                    elements.sttStatusText.textContent = 'Capture Failed';
+                    showNotification('Failed to capture system audio: ' + (result.error || 'Unknown error'), 'error');
                 }
-                
-                // BlackHole found - capture system audio
-                const constraints = {
-                    audio: { deviceId: { exact: blackholeDevice.deviceId } }
-                };
-                
-                systemAudioStream = await navigator.mediaDevices.getUserMedia(constraints);
-                const track = systemAudioStream.getAudioTracks()[0];
-                console.log('✅ BlackHole 64ch audio stream started:', track.label);
-                console.log('🎵 Track settings:', track.getSettings());
-                console.log('🔊 Track constraints:', track.getConstraints());
-                
-                // Test audio level
-                const audioContext = new AudioContext();
-                const source = audioContext.createMediaStreamSource(systemAudioStream);
-                const analyser = audioContext.createAnalyser();
-                source.connect(analyser);
-                analyser.fftSize = 256;
-                const dataArray = new Uint8Array(analyser.frequencyBinCount);
-                
-                // Check audio level every second
-                const checkAudio = setInterval(() => {
-                    analyser.getByteFrequencyData(dataArray);
-                    const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
-                    console.log('🎵 Audio level:', Math.round(average), '/ 255 -', average > 10 ? '✅ AUDIO DETECTED' : '⚠️ SILENCE');
-                    if (average > 50) {
-                        console.log('🎉 GOOD AUDIO LEVEL!');
-                    }
-                }, 1000);
-                
-                // Store cleanup
-                window.stopAudioCheck = () => {
-                    clearInterval(checkAudio);
-                    audioContext.close();
-                };
-                
-                // Use MediaRecorder for system audio capture
-                const audioChunks = [];
-                systemAudioRecorder = new MediaRecorder(systemAudioStream, {
-                    mimeType: 'audio/webm;codecs=opus',
-                    audioBitsPerSecond: 128000
-                });
-                
-                systemAudioRecorder.ondataavailable = (e) => {
-                    console.log('📦 Audio chunk received, size:', e.data.size);
-                    if (e.data.size > 0) {
-                        audioChunks.push(e.data);
-                    }
-                };
-                
-                // Collect data every 1 second instead of only on stop
-                systemAudioRecorder.start(1000);
-                
-                systemAudioRecorder.onstop = async () => {
-                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                    console.log('📤 Sending system audio to Whisper, size:', audioBlob.size, 'bytes, duration:', audioChunks.length, 'chunks');
-                    
-                    // Send to Whisper for transcription
-                    const arrayBuffer = await audioBlob.arrayBuffer();
-                    console.log('📝 Array buffer size:', arrayBuffer.byteLength);
-                    
-                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer);
-                    console.log('🎯 Whisper result:', result);
-                    
-                    if (result.success && result.text) {
-                        addMessage('user', '🔊 [System]: ' + result.text, 'speech');
-                        sendToGLM(result.text);
-                    } else {
-                        const errorMsg = result.error || 'No text detected. Make sure audio is playing (YouTube, meeting, etc.)';
-                        console.warn('⚠️ System audio transcription issue:', errorMsg);
-                        showError('System audio: ' + errorMsg);
-                    }
-                    
-                    // Clean up
-                    if (window.stopAudioCheck) {
-                        window.stopAudioCheck();
-                    }
-                    systemAudioRecorder = null;
-                    systemAudioStream = null;
-                };
-                
-                elements.sttStatusText.textContent = '🔴 Recording System Audio...';
-                elements.btnSystemAudioCapture.textContent = '🔴 Stop';
-                console.log('✅ System audio recording started - Play audio (YouTube/meeting) then click Stop');
-                
-                // Auto-stop after 60 seconds for safety
-                setTimeout(() => {
-                    if (systemAudioRecorder && systemAudioRecorder.state === 'recording') {
-                        console.log('⏰ Auto-stopping after 60 seconds');
-                        systemAudioRecorder.stop();
-                        if (systemAudioStream) {
-                            systemAudioStream.getTracks().forEach(track => track.stop());
-                        }
-                        elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
-                        elements.sttStatusText.textContent = 'Whisper Ready';
-                    }
-                }, 60000);
-                
             } catch (error) {
-                console.error('❌ Error capturing system audio:', error);
-                showError('Failed to capture system audio: ' + error.message);
+                console.error('❌ System audio capture error:', error);
                 elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
-                elements.sttStatusText.textContent = 'Whisper Ready';
+                elements.btnSystemAudioCapture.classList.remove('danger');
+                elements.sttStatusText.textContent = 'Error';
+                showNotification('Audio capture error: ' + error.message, 'error');
+            } finally {
+                isSystemAudioBusy = false;
             }
         });
         
+        // BlackHole modal removed - Core Audio Tap handles everything
         function showBlackHoleSetupModal() {
-            const modal = document.createElement('div');
-            modal.style.cssText = `
-                position: fixed;
-                top: 0; left: 0; right: 0; bottom: 0;
-                background: rgba(0,0,0,0.85);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                z-index: 10000;
-            `;
-            
-            modal.innerHTML = `
-                <div style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-                            border-radius: 16px;
-                            padding: 32px;
-                            max-width: 600px;
-                            max-height: 80vh;
-                            overflow-y: auto;
-                            border: 1px solid rgba(255,255,255,0.1);
-                            box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
-                    
-                    <h2 style="color: #fff; margin-top: 0;">📡 Capture System Audio</h2>
-                    <p style="color: #a0a0a0; margin-bottom: 24px;">
-                        <strong>/YouTube</strong><br>
-                        <span style="color: #888;">Transcribe meetings, YouTube, music</span>
-                    </p>
-                    
-                    <div style="background: rgba(40, 167, 69, 0.1); 
-                                border: 1px solid rgba(40, 167, 69, 0.3);
-                                padding: 16px; 
-                                border-radius: 8px; 
-                                margin-bottom: 20px;">
-                        <h3 style="color: #28a745; margin-top: 0;">✅ Best Solution: BlackHole (FREE)</h3>
-                        <p style="color: #ccc; margin: 12px 0;">
-                            <strong>BlackHole</strong> = 虚拟音频驱动<br>
-                            • NO screen recording permission needed<br>
-                            • Captures 100% system audio<br>
-                            • Works with Zoom, YouTube, Spotify, everything<br>
-                            • Used by OBS, professional streamers
-                        </p>
-                    </div>
-                    
-                    <h3 style="color: #fff; font-size: 18px;">Quick Setup (5 min):</h3>
-                    
-                    <ol style="color: #ccc; line-height: 2; padding-left: 24px;">
-                        <li>
-                            <strong>Download BlackHole</strong><br>
-                            <a href="https://existential.audio/blackhole/" target="_blank" 
-                               style="color: #4da6ff;">https://existential.audio/blackhole/</a><br>
-                            <span style="color: #888; font-size: 12px;">Download "BlackHole 2ch" (FREE)</span>
-                        </li>
-                        
-                        <li>
-                            <strong>Install the .pkg file</strong><br>
-                            <span style="color: #888; font-size: 12px;">Double-click downloaded file → Install → Restart Mac</span>
-                        </li>
-                        
-                        <li>
-                            <strong>Open Audio MIDI Setup</strong><br>
-                            <span style="color: #888; font-size: 12px;">Cmd+Space → Type "Audio MIDI Setup" → Enter</span>
-                        </li>
-                        
-                        <li>
-                            <strong>Create Multi-Output Device</strong><br>
-                            <span style="color: #888; font-size: 12px;">Click + → Create Multi-Output Device</span><br>
-                            <span style="color: #888; font-size: 12px;">✅ Check "Built-in Output" and "BlackHole 2ch"</span>
-                        </li>
-                        
-                        <li>
-                            <strong>Set as Default Output</strong><br>
-                            <span style="color: #888; font-size: 12px;">Right-click "Multi-Output Device" → Use This Device For Sound Output</span>
-                        </li>
-                        
-                        <li>
-                            <strong>Use Our App!</strong><br>
-                            <span style="color: #888; font-size: 12px;">Click "🎙 Mic" button → Select "BlackHole 2ch" as input</span>
-                        </li>
-                    </ol>
-                    
-                    <div style="background: rgba(255, 193, 7, 0.1);
-                                border: 1px solid rgba(255, 193, 7, 0.3);
-                                padding: 14px;
-                                border-radius: 8px;
-                                margin: 20px 0;">
-                        <p style="color: #ff9800; margin: 0;">
-                            <strong>🔍 For Fast American Speakers:</strong><br>
-                            <span style="color: #ccc;">BlackHole captures their voice clearly from meetings. Perfect for interviews!</span>
-                        </p>
-                    </div>
-                    
-                    <div style="margin-top: 24px; text-align: center;">
-                        <button onclick="this.closest('div').parentElement.remove()" 
-                                style="background: #007bff;
-                                       color: white;
-                                       border: none;
-                                       padding: 12px 24px;
-                                       border-radius: 8px;
-                                       cursor: pointer;
-                                       font-size: 16px;
-                                       font-weight: 600;">
-                            ✕ Close
-                        </button>
-                    </div>
-                </div>
-            `;
-            
-            document.body.appendChild(modal);
-            
-            // Close on background click
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) {
-                    modal.remove();
-                }
-            });
+            showNotification('✅ No setup required! System audio uses Core Audio Tap (macOS 14.2+)', 'success');
         }
 
         elements.btnSend.addEventListener('click', () => {
@@ -1824,9 +2132,53 @@
             console.log('🧹 Chat cleared');
         });
 
-        elements.btnClose.addEventListener('click', () => {
-            window.close();
+        elements.btnClose.addEventListener('click', async () => {
+            await window.overlayAPI.closeWindow();
         });
+
+        async function setOverlayMode(mode) {
+            const result = await window.overlayAPI.setWindowMode(mode);
+            if (result?.success) {
+                document.documentElement.classList.toggle('compact-mode', mode === 'compact');
+            }
+            return result;
+        }
+
+        document.documentElement.classList.toggle('compact-mode', window.innerHeight <= 80);
+
+        elements.btnMoveLeft.addEventListener('click', () => window.overlayAPI.setWindowSide('left'));
+        elements.btnMoveRight.addEventListener('click', () => window.overlayAPI.setWindowSide('right'));
+        elements.btnCompact.addEventListener('click', () => setOverlayMode('compact'));
+        elements.btnExpand.addEventListener('click', () => setOverlayMode('expand'));
+
+        async function setOverlayOpacity(percent) {
+            const normalizedPercent = Math.max(20, Math.min(100, Number(percent)));
+            const result = await window.overlayAPI.setWindowOpacity(normalizedPercent / 100);
+            if (result?.success) {
+                elements.opacitySlider.value = normalizedPercent;
+                elements.opacityValue.textContent = `${normalizedPercent}%`;
+                localStorage.setItem('overlayOpacity', normalizedPercent);
+            }
+            return result;
+        }
+
+        const storedOpacity = Number(localStorage.getItem('overlayOpacity')) || 100;
+        setOverlayOpacity(storedOpacity);
+        elements.opacitySlider.addEventListener('input', (event) => setOverlayOpacity(event.target.value));
+
+        const shortcutActions = {
+            screenshot: () => elements.btnScreenshot.click(),
+            microphone: () => elements.btnMic.click(),
+            'system-audio': () => elements.btnSystemAudioCapture.click(),
+            'move-left': () => elements.btnMoveLeft.click(),
+            'move-right': () => elements.btnMoveRight.click(),
+            'opacity-up': () => setOverlayOpacity(Number(elements.opacitySlider.value) + 10),
+            'opacity-down': () => setOverlayOpacity(Number(elements.opacitySlider.value) - 10),
+            compact: () => elements.btnCompact.click(),
+            expand: () => elements.btnExpand.click()
+        };
+
+        window.overlayAPI.onShortcutAction?.((action) => shortcutActions[action]?.());
 
         // Update Profile button - return to onboarding
         elements.btnUpdateProfile.addEventListener('click', async () => {
@@ -1917,9 +2269,156 @@
             }
         });
 
+        /**
+         * ONBOARDING FUNCTIONALITY
+         * Handles 4-step onboarding: Permissions → Resume → Language → Job Description
+         */
+        let currentStep = 1;
+        let selectedLanguage = 'en';
+        let userProfile = {
+            resume: '',
+            jobDescription: ''
+        };
+        
+        // Onboarding Elements
+        const onboardingModal = document.getElementById('onboarding-modal');
+        const steps = {
+            permissions: document.getElementById('step-permissions'),
+            resume: document.getElementById('step-resume'),
+            language: document.getElementById('step-language'),
+            job: document.getElementById('step-job')
+        };
+        
+        // Show specific step
+        function showStep(stepNumber) {
+            currentStep = stepNumber;
+            Object.values(steps).forEach(step => step.classList.remove('active'));
+            
+            const stepNames = ['permissions', 'resume', 'language', 'job'];
+            if (steps[stepNames[stepNumber - 1]]) {
+                steps[stepNames[stepNumber - 1]].classList.add('active');
+            }
+        }
+        
+        // Check permissions
+        async function checkPermissions() {
+            const permMic = document.getElementById('perm-mic');
+            const permScreen = document.getElementById('perm-screen');
+            
+            try {
+                // Request microphone permission
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach(track => track.stop());
+                permMic.textContent = '✅';
+            } catch (e) {
+                permMic.textContent = '❌';
+            }
+            
+            try {
+                // Request screen recording permission (handled by Electron)
+                if (window.electron && window.electron.systemAudio) {
+                    permScreen.textContent = '✅';
+                } else {
+                    permScreen.textContent = '⏳';
+                }
+            } catch (e) {
+                permScreen.textContent = '❌';
+            }
+        }
+        
+        // Grant permissions button
+        document.getElementById('btn-grant-permissions')?.addEventListener('click', async () => {
+            await checkPermissions();
+            setTimeout(() => showStep(2), 500);
+        });
+        
+        // Resume upload handling
+        const resumeUploadArea = document.getElementById('resume-upload-area');
+        const resumeFileInput = document.getElementById('resume-file-input');
+        const resumeTextarea = document.getElementById('resume-text');
+        const uploadedResume = document.getElementById('uploaded-resume');
+        
+        resumeUploadArea?.addEventListener('click', () => {
+            resumeFileInput?.click();
+        });
+        
+        resumeFileInput?.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                uploadedResume.innerHTML = `
+                    <div class="uploaded-file">
+                        <span>📄</span>
+                        <span class="uploaded-file-name">${file.name}</span>
+                        <span class="uploaded-file-remove" onclick="clearResume()">✕</span>
+                    </div>
+                `;
+                uploadedResume.style.display = 'block';
+                
+                // Read file content
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    userProfile.resume = event.target.result;
+                };
+                reader.readAsText(file);
+            }
+        });
+        
+        window.clearResume = function() {
+            uploadedResume.style.display = 'none';
+            resumeFileInput.value = '';
+            userProfile.resume = resumeTextarea.value;
+        };
+        
+        resumeTextarea?.addEventListener('input', (e) => {
+            userProfile.resume = e.target.value;
+        });
+        
+        document.getElementById('btn-back-resume')?.addEventListener('click', () => showStep(1));
+        document.getElementById('btn-next-resume')?.addEventListener('click', () => showStep(3));
+        
+        // Language selection
+        document.querySelectorAll('.onboarding-lang-option').forEach(option => {
+            option.addEventListener('click', () => {
+                document.querySelectorAll('.onboarding-lang-option').forEach(o => o.classList.remove('selected'));
+                option.classList.add('selected');
+                selectedLanguage = option.dataset.lang;
+            });
+        });
+        
+        document.getElementById('btn-back-language')?.addEventListener('click', () => showStep(2));
+        document.getElementById('btn-next-language')?.addEventListener('click', () => showStep(4));
+        
+        // Job description
+        const jobDescription = document.getElementById('job-description');
+        jobDescription?.addEventListener('input', (e) => {
+            userProfile.jobDescription = e.target.value;
+        });
+        
+        document.getElementById('btn-back-job')?.addEventListener('click', () => showStep(3));
+        document.getElementById('btn-start-interview')?.addEventListener('click', async () => {
+            // Save profile to localStorage
+            localStorage.setItem('userProfile', JSON.stringify(userProfile));
+            localStorage.setItem('selectedLanguage', selectedLanguage);
+            
+            // Hide onboarding modal
+            onboardingModal.style.display = 'none';
+            
+            // Update language selector in control bar
+            if (window.updateLanguage) {
+                window.updateLanguage(selectedLanguage);
+            }
+            
+            // Initialize app
+            console.log('✅ Onboarding complete - starting interview');
+        });
+        
+        // Onboarding is owned by onboarding.html before this page is loaded.
+        onboardingModal.style.display = 'none';
+
         // Initialize
         window.addEventListener('DOMContentLoaded', async () => {
             console.log('🤖 Initializing Cheeni STT + GLM (NO TTS)...');
+            selectLanguage(state.selectedLanguage);
             await initializeSpeech();
             initializeAutoResize();
             

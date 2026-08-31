@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+    <title>Setup Permissions - Meeting Assistant</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.9));
+            color: white;
+            overflow: hidden;
+        }
+        
+        #onboarding-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        
+        .onboarding-card {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 48px;
+            max-width: 560px;
+            width: 100%;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+        }
+        
+        .step-indicator {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 40px;
+            justify-content: center;
+        }
+        
+        .step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .step-dot.active {
+            background: #60a5fa;
+            box-shadow: 0 0 20px rgba(96, 165, 250, 0.5);
+        }
+        
+        .step-dot.completed {
+            background: #34d399;
+            box-shadow: 0 0 15px rgba(52, 211, 153, 0.4);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .emoji {
+            font-size: 64px;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        h1 {
+            font-size: 32px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .subtitle {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.7);
+            line-height: 1.5;
+        }
+        
+        .permission-list {
+            margin: 32px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .permission-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .permission-icon {
+            font-size: 32px;
+        }
+        
+        .permission-info {
+            flex: 1;
+        }
+        
+        .permission-title {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        
+        .permission-desc {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .permission-status {
+            font-size: 24px;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 500;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            color: white;
+            box-shadow: 0 4px 15px rgba(96, 165, 250, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(96, 165, 250, 0.4);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #34d399, #10b981);
+            color: white;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #fca5a5;
+        }
+        
+        .helper-text {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 20px;
+            text-align: center;
+            line-height: 1.5;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .version-check {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div id="onboarding-container">
+        <!-- Step 1: Welcome -->
+        <div class="onboarding-card" id="step-welcome">
+            <div class="step-indicator">
+                <div class="step-dot active"></div>
+                <div class="step-dot"></div>
+                <div class="step-dot"></div>
+                <div class="step-dot"></div>
+            </div>
+            
+            <div class="header">
+                <div class="emoji">🎯</div>
+                <h1>Welcome to Meeting Assistant</h1>
+                <p class="subtitle">AI-powered interview assistant that helps you during meetings with real-time suggestions.</p>
+            </div>
+            
+            <div class="permission-list">
+                <div class="permission-item">
+                    <div class="permission-icon">🎤</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Microphone Access</div>
+                        <div class="permission-desc">Capture your voice for AI input</div>
+                    </div>
+                </div>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🔊</div>
+                    <div class="permission-info">
+                        <div class="permission-title">System Audio Recording</div>
+                        <div class="permission-desc">Capture interviewer's audio from Zoom/Meet/Teams</div>
+                    </div>
+                </div>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🖥️</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Screen Recording</div>
+                        <div class="permission-desc">Read questions and provide contextual help</div>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" onclick="startSetup()">
+                Get Started →
+            </button>
+            
+            <p class="helper-text">
+                We'll guide you through each permission step by step.
+            </p>
+        </div>
+        
+        <!-- Step 2: Microphone -->
+        <div class="onboarding-card hidden" id="step-microphone">
+            <div class="step-indicator">
+                <div class="step-dot completed"></div>
+                <div class="step-dot active"></div>
+                <div class="step-dot"></div>
+                <div class="step-dot"></div>
+            </div>
+            
+            <div class="header">
+                <div class="emoji">🎤</div>
+                <h1>Microphone Access</h1>
+                <p class="subtitle">We need microphone access to capture your voice for AI assistance.</p>
+            </div>
+            
+            <button class="btn btn-primary" id="btn-microphone" onclick="requestMicrophone()">
+                Allow Microphone Access
+            </button>
+            
+            <div id="microphone-error" class="error-message hidden"></div>
+            
+            <p class="helper-text">
+                Click the button and approve the permission in the system dialog.
+            </p>
+        </div>
+        
+        <!-- Step 3: Screen Recording -->
+        <div class="onboarding-card hidden" id="step-screen">
+            <div class="step-indicator">
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+                <div class="step-dot active"></div>
+                <div class="step-dot"></div>
+            </div>
+            
+            <div class="header">
+                <div class="emoji">🖥️</div>
+                <h1>Screen Recording</h1>
+                <p class="subtitle">We need screen access to read questions and provide contextual help.</p>
+            </div>
+            
+            <button class="btn btn-primary" id="btn-screen" onclick="requestScreenRecording()">
+                Open System Settings
+            </button>
+            
+            <div id="screen-error" class="error-message hidden"></div>
+            
+            <p class="helper-text">
+                <strong>Instructions:</strong><br>
+                1. Click button below to open System Settings<br>
+                2. Click 🔓 lock icon (bottom left) and enter password<br>
+                3. Click ➕ button (bottom left)<br>
+                4. Add "Electron" from Applications folder<br>
+                5. Close System Settings and restart app
+            </p>
+        </div>
+        
+        <!-- Step 4: System Audio -->
+        <div class="onboarding-card hidden" id="step-audio">
+            <div class="step-indicator">
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+                <div class="step-dot active"></div>
+            </div>
+            
+            <div class="header">
+                <div class="emoji">🔊</div>
+                <h1>System Audio Capture</h1>
+                <p class="subtitle">Capture audio from Zoom, Google Meet, Microsoft Teams using Core Audio Taps.</p>
+            </div>
+            
+            <div id="macos-version-check"></div>
+            
+            <button class="btn btn-primary" id="btn-audio" onclick="requestSystemAudio()">
+                Enable System Audio Capture
+            </button>
+            
+            <div id="audio-error" class="error-message hidden"></div>
+            
+            <p class="helper-text" id="audio-helper">
+                This feature requires macOS 14.4+ (Sonoma). If your Mac is older, you can still use microphone.
+            </p>
+        </div>
+        
+        <!-- Step 5: Complete -->
+        <div class="onboarding-card hidden" id="step-complete">
+            <div class="step-indicator">
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+                <div class="step-dot completed"></div>
+            </div>
+            
+            <div class="header">
+                <div class="emoji">✅</div>
+                <h1>All Set!</h1>
+                <p class="subtitle">All permissions granted. You're ready to use Meeting Assistant.</p>
+            </div>
+            
+            <div class="permission-list">
+                <div class="permission-item">
+                    <div class="permission-icon">🎤</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Microphone</div>
+                        <div class="permission-desc" id="status-mic">✅ Granted</div>
+                    </div>
+                    <div class="permission-status">✅</div>
+                </div>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🖥️</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Screen Recording</div>
+                        <div class="permission-desc" id="status-screen">✅ Granted</div>
+                    </div>
+                    <div class="permission-status">✅</div>
+                </div>
+                
+                <div class="permission-item">
+                    <div class="permission-icon">🔊</div>
+                    <div class="permission-info">
+                        <div class="permission-title">System Audio</div>
+                        <div class="permission-desc" id="status-audio">✅ Granted</div>
+                    </div>
+                    <div class="permission-status">✅</div>
+                </div>
+            </div>
+            
+            <button class="btn btn-success" onclick="startApp()">
+                Start Using Assistant
+            </button>
+        </div>
+    </div>
+    
+    <script>
+        const { ipcRenderer, shell } = require('electron');
+        
+        let currentStep = 'welcome';
+        
+        // Check macOS version on load
+        async function checkMacOSVersion() {
+            const version = await ipcRenderer.invoke('get-macos-version');
+            const [major, minor] = version.split('.').map(Number);
+            
+            const versionCheckDiv = document.getElementById('macos-version-check');
+            
+            if (major < 14 || (major === 14 && minor < 4)) {
+                versionCheckDiv.innerHTML = `
+                    <div class="error-message">
+                        ⚠️ macOS ${version} detected. System audio capture requires macOS 14.4+ (Sonoma).<br>
+                        Microphone and screen capture will still work.
+                    </div>
+                `;
+                document.getElementById('btn-audio').disabled = true;
+                document.getElementById('audio-helper').innerHTML = `
+                    Your macOS version doesn't support Core Audio Taps. 
+                    You can still use microphone and screen features.
+                `;
+            } else {
+                versionCheckDiv.innerHTML = `
+                    <div class="helper-text" style="margin: 0;">
+                        ✅ macOS ${version} - Core Audio Taps supported
+                    </div>
+                `;
+            }
+        }
+        
+        // Start setup
+        function startSetup() {
+            showStep('microphone');
+            checkMacOSVersion();
+        }
+        
+        // Request microphone permission
+        async function requestMicrophone() {
+            const btn = document.getElementById('btn-microphone');
+            const errorDiv = document.getElementById('microphone-error');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner"></span> Requesting...';
+            
+            try {
+                const status = await ipcRenderer.invoke('request-microphone-permission');
+                
+                if (status.granted) {
+                    btn.innerHTML = '✅ Microphone Access Granted';
+                    btn.className = 'btn btn-success';
+                    
+                    setTimeout(() => {
+                        showStep('screen');
+                    }, 1000);
+                } else {
+                    throw new Error('Permission denied');
+                }
+            } catch (error) {
+                btn.disabled = false;
+                btn.innerHTML = 'Allow Microphone Access';
+                
+                errorDiv.innerHTML = `
+                    ⚠️ Microphone access denied. 
+                    <button class="btn btn-secondary" style="margin-top: 8px;" onclick="openPrivacySettings('microphone')">
+                        Open System Settings
+                    </button>
+                `;
+                errorDiv.classList.remove('hidden');
+            }
+        }
+        
+        // Request screen recording permission
+        async function requestScreenRecording() {
+            const btn = document.getElementById('btn-screen');
+            const errorDiv = document.getElementById('screen-error');
+            errorDiv.classList.add('hidden');
+            
+            btn.innerHTML = 'Opening System Settings...';
+            btn.disabled = true;
+            
+            try {
+                // Open System Preferences
+                shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+                
+                // Show instructions
+                errorDiv.innerHTML = `
+                    ℹ️ System Settings opened. Please add Electron to screen recording apps, then restart the app.
+                `;
+                errorDiv.classList.remove('hidden');
+                errorDiv.style.background = 'rgba(96, 165, 250, 0.1)';
+                errorDiv.style.borderColor = 'rgba(96, 165, 250, 0.3)';
+                
+                // Poll for permission
+                const checkInterval = setInterval(async () => {
+                    const status = await ipcRenderer.invoke('check-screen-permission');
+                    
+                    if (status.granted) {
+                        clearInterval(checkInterval);
+                        btn.innerHTML = '✅ Screen Recording Granted';
+                        btn.className = 'btn btn-success';
+                        
+                        setTimeout(() => {
+                            showStep('audio');
+                        }, 1000);
+                    }
+                }, 2000);
+                
+            } catch (error) {
+                btn.disabled = false;
+                btn.innerHTML = 'Open System Settings';
+                
+                errorDiv.innerHTML = `⚠️ Failed to open System Settings: ${error.message}`;
+                errorDiv.classList.remove('hidden');
+            }
+        }
+        
+        // Request system audio permission
+        async function requestSystemAudio() {
+            const btn = document.getElementById('btn-audio');
+            const errorDiv = document.getElementById('audio-error');
+            errorDiv.classList.add('hidden');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner"></span> Initializing...';
+            
+            try {
+                const status = await ipcRenderer.invoke('request-system-audio-permission');
+                
+                if (status.granted) {
+                    btn.innerHTML = '✅ System Audio Enabled';
+                    btn.className = 'btn btn-success';
+                    
+                    setTimeout(() => {
+                        showStep('complete');
+                    }, 1000);
+                } else {
+                    throw new Error(status.error || 'Permission denied');
+                }
+            } catch (error) {
+                btn.disabled = false;
+                btn.innerHTML = 'Enable System Audio Capture';
+                
+                errorDiv.innerHTML = `
+                    ⚠️ ${error.message}<br>
+                    <button class="btn btn-secondary" style="margin-top: 8px;" onclick="skipSystemAudio()">
+                        Skip and Continue
+                    </button>
+                `;
+                errorDiv.classList.remove('hidden');
+            }
+        }
+        
+        // Skip system audio
+        function skipSystemAudio() {
+            document.getElementById('status-audio').textContent = '⚠️ Skipped (macOS version not supported)';
+            showStep('complete');
+        }
+        
+        // Start the app
+        function startApp() {
+            ipcRenderer.invoke('complete-onboarding');
+            window.location.href = 'index-stt-only.html';
+        }
+        
+        // Show step
+        function showStep(step) {
+            // Hide all steps
+            document.querySelectorAll('.onboarding-card').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            // Show target step
+            document.getElementById(`step-${step}`).classList.remove('hidden');
+            currentStep = step;
+        }
+        
+        // Open privacy settings
+        function openPrivacySettings(type) {
+            if (type === 'microphone') {
+                shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
+            }
+        }
+        
+        // Check existing permissions on load
+        async function checkExistingPermissions() {
+            const permissions = await ipcRenderer.invoke('check-all-permissions');
+            
+            // If all granted, skip onboarding
+            if (permissions.microphone && permissions.screen && permissions.systemAudio) {
+                document.getElementById('step-welcome').classList.add('hidden');
+                showStep('complete');
+                return;
+            }
+            
+            // Otherwise, start from appropriate step
+            if (permissions.microphone && permissions.screen) {
+                showStep('audio');
+            } else if (permissions.microphone) {
+                showStep('screen');
+            } else {
+                showStep('microphone');
+            }
+        }
+        
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            checkExistingPermissions();
+        });
+    </script>
+</body>
+</html>

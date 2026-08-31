@@ -1,0 +1,30 @@
+{
+  "name": "native-audio-capture",
+  "version": "1.0.0",
+  "description": "Core Audio Tap implementation for system audio capture - replaces BlackHole",
+  "main": "index.js",
+  "scripts": {
+    "install": "./build.sh",
+    "build": "./build.sh",
+    "clean": "rm -f system_audio_capture"
+  },
+  "dependencies": {
+    "node-addon-api": "^7.0.0",
+    "node-gyp": "^10.0.0"
+  },
+  "gypfile": true,
+  "os": ["darwin"],
+  "cpu": ["x64", "arm64"],
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "keywords": [
+    "core-audio",
+    "system-audio",
+    "audio-capture",
+    "macos",
+    "electron"
+  ],
+  "author": "Hypervision",
+  "license": "MIT"
+}

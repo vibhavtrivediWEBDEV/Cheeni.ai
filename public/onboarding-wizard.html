@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+    <title>Setup Permissions - Meeting Assistant</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.95));
+            color: white;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            width: 90%;
+            max-width: 650px;
+            background: rgba(30, 41, 59, 0.9);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 48px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .emoji {
+            font-size: 72px;
+            margin-bottom: 24px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        h1 {
+            font-size: 28px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.6;
+        }
+        
+        .warning-banner {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 32px;
+            font-size: 13px;
+            color: #fca5a5;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        .permissions-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin: 32px 0;
+        }
+        
+        .permission-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .permission-card.required {
+            border-color: rgba(239, 68, 68, 0.4);
+            background: rgba(239, 68, 68, 0.05);
+        }
+        
+        .permission-card.granted {
+            background: rgba(52, 211, 153, 0.1);
+            border-color: rgba(52, 211, 153, 0.4);
+        }
+        
+        .permission-icon {
+            font-size: 32px;
+            flex-shrink: 0;
+        }
+        
+        .permission-info {
+            flex: 1;
+        }
+        
+        .permission-title {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        
+        .permission-desc {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .permission-status {
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+        
+        .status-granted { color: #34d399; }
+        .status-pending { color: #fbbf24; }
+        .status-denied { color: #ef4444; }
+        
+        .btn {
+            width: 100%;
+            padding: 14px 24px;
+            font-size: 16px;
+            font-weight: 500;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(96, 165, 250, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #34d399, #10b981);
+            color: white;
+        }
+        
+        .error-banner {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 24px;
+            font-size: 14px;
+            color: #fca5a5;
+            display: none;
+        }
+        
+        .helper-text {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 20px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Success Container */
+        .success-container {
+            display: none;
+            text-align: center;
+        }
+        
+        .success-container.active {
+            display: block;
+        }
+        
+        .setup-container.hidden {
+            display: none;
+        }
+        
+        /* Progress Steps */
+        .progress-steps {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 20px 0;
+        }
+        
+        .step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .step-dot.active {
+            background: #60a5fa;
+            transform: scale(1.3);
+        }
+        
+        .step-dot.complete {
+            background: #34d399;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Setup UI -->
+        <div class="setup-container" id="setup-ui">
+            <div class="header">
+                <div class="emoji">🎯</div>
+                <h1>Setup Required</h1>
+                <p class="subtitle">Meeting Assistant needs ALL permissions to work properly</p>
+            </div>
+            
+            <div class="warning-banner" id="warning-banner">
+                ⚠️ You MUST grant ALL 3 permissions before using the app
+            </div>
+            
+            <div class="progress-steps">
+                <div class="step-dot" id="step-1"></div>
+                <div class="step-dot" id="step-2"></div>
+                <div class="step-dot" id="step-3"></div>
+            </div>
+            
+            <div class="permissions-grid" id="permissions-list">
+                <!-- Microphone -->
+                <div class="permission-card" id="mic-card">
+                    <div class="permission-icon">🎤</div>
+                    <div class="permission-info">
+                        <div class="permission-title">1. Microphone Access</div>
+                        <div class="permission-desc">Capture your voice for AI assistance</div>
+                    </div>
+                    <div class="permission-status" id="mic-status">⏳</div>
+                </div>
+                
+                <!-- System Audio -->
+                <div class="permission-card" id="audio-card">
+                    <div class="permission-icon">🔊</div>
+                    <div class="permission-info">
+                        <div class="permission-title">2. System Audio Recording</div>
+                        <div class="permission-desc">Capture interviewer's audio using the native macOS audio tap</div>
+                    </div>
+                    <div class="permission-status" id="audio-status">⏳</div>
+                </div>
+                
+                <!-- Screen Recording -->
+                <div class="permission-card" id="screen-card">
+                    <div class="permission-icon">🖥️</div>
+                    <div class="permission-info">
+                        <div class="permission-title">3. Screen & System Audio</div>
+                        <div class="permission-desc">Read interview questions and provide contextual help</div>
+                    </div>
+                    <div class="permission-status" id="screen-status">⏳</div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" id="setup-btn" onclick="startPermissionWizard()">
+                Check Permissions
+            </button>
+            
+            <div class="error-banner" id="error-banner"></div>
+            
+            <p class="helper-text" id="helper-text">
+                Click the button above to start the permission check
+            </p>
+        </div>
+        
+        <!-- Success UI -->
+        <div class="success-container" id="success-ui">
+            <div class="header">
+                <div class="emoji">✅</div>
+                <h1>All Permissions Granted!</h1>
+                <p class="subtitle">You're ready to use Meeting Assistant</p>
+            </div>
+            
+            <div class="permissions-grid">
+                <div class="permission-card granted">
+                    <div class="permission-icon">🎤</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Microphone</div>
+                        <div class="permission-desc">Ready for voice input</div>
+                    </div>
+                    <div class="permission-status status-granted">✓</div>
+                </div>
+                
+                <div class="permission-card granted">
+                    <div class="permission-icon">🔊</div>
+                    <div class="permission-info">
+                        <div class="permission-title">System Audio</div>
+                        <div class="permission-desc">Ready to capture interviewer's audio</div>
+                    </div>
+                    <div class="permission-status status-granted">✓</div>
+                </div>
+                
+                <div class="permission-card granted">
+                    <div class="permission-icon">🖥️</div>
+                    <div class="permission-info">
+                        <div class="permission-title">Screen Recording</div>
+                        <div class="permission-desc">Ready to read questions</div>
+                    </div>
+                    <div class="permission-status status-granted">✓</div>
+                </div>
+            </div>
+            
+            <button class="btn btn-success" onclick="startApp()">
+                Start Using Assistant
+            </button>
+        </div>
+    </div>
+    
+    <script>
+        let currentStep = 0;
+        
+        // Check all permissions on load
+        async function autoCheckPermissions() {
+            const permissions = await checkAllPermissions();
+            
+            // Update UI based on current state
+            if (permissions) {
+                updatePermissionStatus('mic', permissions.microphone ? 'granted' : 'pending');
+                updatePermissionStatus('audio', permissions.systemAudio ? 'granted' : 'pending');
+                updatePermissionStatus('screen', permissions.screen ? 'granted' : 'pending');
+                
+                // Auto-advance if all granted
+                if (permissions.microphone && permissions.systemAudio && permissions.screen) {
+                    showSuccessUI();
+                }
+            }
+        }
+        
+        // Check all permissions
+        async function checkAllPermissions() {
+            try {
+                const permissions = await window.overlayAPI.getPermissions();
+                console.log('📋 Permissions:', permissions);
+                
+                return permissions;
+            } catch (error) {
+                console.error('❌ Failed to check permissions:', error);
+                return null;
+            }
+        }
+        
+        // Update permission status indicator
+        function updatePermissionStatus(type, status) {
+            const card = document.getElementById(`${type}-card`);
+            const statusIcon = document.getElementById(`${type}-status`);
+            
+            card.classList.remove('granted', 'required');
+            
+            if (status === 'granted') {
+                statusIcon.textContent = '✓';
+                statusIcon.className = 'permission-status status-granted';
+                card.classList.add('granted');
+            } else if (status === 'denied') {
+                statusIcon.textContent = '✕';
+                statusIcon.className = 'permission-status status-denied';
+                card.classList.add('required');
+            } else {
+                statusIcon.textContent = '⏳';
+                statusIcon.className = 'permission-status status-pending';
+            }
+        }
+        
+        // Update progress dots
+        function updateProgress(step) {
+            for (let i = 1; i <= 3; i++) {
+                const dot = document.getElementById(`step-${i}`);
+                dot.classList.remove('active', 'complete');
+                
+                if (i < step) {
+                    dot.classList.add('complete');
+                } else if (i === step) {
+                    dot.classList.add('active');
+                }
+            }
+        }
+        
+        // Start permission wizard (BLOCKING)
+        async function startPermissionWizard() {
+            const btn = document.getElementById('setup-btn');
+            const helper = document.getElementById('helper-text');
+            const errorBanner = document.getElementById('error-banner');
+            const warningBanner = document.getElementById('warning-banner');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> Checking...';
+            errorBanner.style.display = 'none';
+            warningBanner.style.display = 'none';
+            
+            try {
+                // STEP 1: Check Microphone
+                helper.textContent = 'Checking microphone permission...';
+                updateProgress(1);
+                updatePermissionStatus('mic', 'pending');
+                
+                const micResult = await window.overlayAPI.requestMicrophonePermission();
+                console.log('🎤 Microphone:', micResult);
+                
+                if (!micResult || !micResult.granted) {
+                    throw new Error('Microphone permission DENIED. Grant it in System Settings → Privacy & Security → Microphone');
+                }
+                
+                updatePermissionStatus('mic', 'granted');
+                helper.textContent = '✅ Microphone granted';
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // STEP 2: Check System Audio
+                helper.textContent = 'Checking system audio capability...';
+                updateProgress(2);
+                updatePermissionStatus('audio', 'pending');
+                
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                const audioResult = await window.overlayAPI.checkSystemAudio();
+                console.log('🔊 System Audio:', audioResult);
+                
+                if (!audioResult || !audioResult.available) {
+                    throw new Error('System audio NOT available. Requires macOS 12.3+ and screen recording permission.');
+                }
+                
+                updatePermissionStatus('audio', 'granted');
+                helper.textContent = '✅ System audio available';
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                // STEP 3: Check Screen Recording
+                helper.textContent = 'Checking screen recording permission...';
+                updateProgress(3);
+                updatePermissionStatus('screen', 'pending');
+                
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                const screenResult = await window.overlayAPI.checkScreenPermission();
+                console.log('🖥️ Screen Recording:', screenResult);
+                
+                if (!screenResult || !screenResult.granted) {
+                    throw new Error('Screen Recording permission DENIED. Grant it in System Settings → Privacy & Security → Screen Recording');
+                }
+                
+                updatePermissionStatus('screen', 'granted');
+                helper.textContent = '✅ All permissions granted!';
+                
+                // Final verification
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                const finalCheck = await checkAllPermissions();
+                
+                if (finalCheck.microphone && finalCheck.screen && finalCheck.systemAudio) {
+                    // SUCCESS - Show completion UI
+                    btn.innerHTML = '✅ All Permissions Granted!';
+                    btn.className = 'btn btn-success';
+                    
+                    // Mark onboarding complete
+                    await window.overlayAPI.completeOnboarding();
+                    
+                    setTimeout(() => {
+                        showSuccessUI();
+                    }, 500);
+                } else {
+                    throw new Error('Some permissions are missing. Please grant all permissions manually.');
+                }
+                
+            } catch (error) {
+                console.error('❌ Setup error:', error);
+                
+                errorBanner.textContent = error.message;
+                errorBanner.style.display = 'block';
+                warningBanner.style.display = 'block';
+                
+                btn.disabled = false;
+                btn.innerHTML = 'Try Again';
+                
+                helper.innerHTML = '⚠️ Click button to retry. If permissions still fail, manually grant them in:\n<br><br>System Settings → Privacy & Security';
+            }
+        }
+        
+        // Show success UI
+        function showSuccessUI() {
+            document.getElementById('setup-ui').classList.add('hidden');
+            document.getElementById('success-ui').classList.add('active');
+        }
+        
+        // Start the app
+        function startApp() {
+            window.location.href = 'onboarding.html';
+        }
+        
+        // Check on load
+        window.addEventListener('DOMContentLoaded', () => {
+            autoCheckPermissions();
+        });
+    </script>
+</body>
+</html>

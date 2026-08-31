@@ -1,5 +1,5 @@
 {
-  "name": "invisible-overlay",
+  "name": "cheeni",
   "version": "1.0.0",
   "description": "Production-ready floating dark overlay window with screen-share exclusion for privacy",
   "main": "main.js",
@@ -10,7 +10,9 @@
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
     "setup:stt": "pip3 install SpeechRecognition pyaudio",
-    "setup:stt-offline": "pip3 install SpeechRecognition pyaudio pocketsphinx whisper"
+    "setup:stt-offline": "pip3 install SpeechRecognition pyaudio pocketsphinx whisper",
+    "postinstall": "cd native-audio && npm install",
+    "rebuild:native": "cd native-audio && npm run build"
   },
   "keywords": [
     "electron",
@@ -23,8 +25,8 @@
   "homepage": "https://hypervision.co.in",
   "license": "MIT",
   "build": {
-    "appId": "co.in.hypervision.invisible-overlay",
-    "productName": "Invisible Overlay",
+    "appId": "co.in.hypervision.cheeni",
+    "productName": "Cheeni",
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "public/icon.icns",
@@ -32,6 +34,7 @@
       "gatekeeperAssess": false,
       "entitlements": "entitlements.mac.plist",
       "entitlementsInherit": "entitlements.mac.plist",
+      "info": "Info.plist",
       "target": [
         {
           "target": "dmg",
@@ -53,8 +56,8 @@
     "dotenv": "^16.4.5"
   },
   "build": {
-    "appId": "com.invisible-overlay.app",
-    "productName": "Invisible Overlay",
+    "appId": "com.hypervision.cheeni.app",
+    "productName": "Cheeni",
     "directories": {
       "output": "dist"
     },
@@ -62,9 +65,18 @@
       "main.js",
       "preload.js",
       "chat-service.js",
+      "system-audio-capture.js",
+      "swift-audio-helper-production.js",
       "public/**/*",
       "src/**/*",
+      "native-audio/**/*",
+      "scripts/**/*",
       ".env"
+    ],
+    "asarUnpack": [
+      "native-audio/**/*",
+      "swift-audio-helper-production.js",
+      "scripts/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -72,7 +84,17 @@
     },
     "mac": {
       "target": "dmg",
-      "icon": "public/icon.icns"
-    }
+      "icon": "public/icon.icns",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist"
+    },
+    "extraResources": [
+      {
+        "from": ".env",
+        "to": ".env"
+      }
+    ]
   }
 }

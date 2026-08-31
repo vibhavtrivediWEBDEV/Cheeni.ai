@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Bundle configuration -->
+    <key>CFBundleIdentifier</key>
+    <string>co.in.hypervision.invisible-overlay</string>
+    
+    <!-- Audio Capture Permission (Required for Core Audio Tap) -->
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Meeting Assistant captures system audio for transcription and AI assistance during interviews.</string>
+    
+    <!-- Screen Recording Permission -->
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Meeting Assistant needs screen recording permission to capture meeting slides and provide contextual suggestions.</string>
+    
+    <!-- Microphone Permission -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Meeting Assistant uses your microphone for voice input and transcription.</string>
+    
+    <!-- Camera Permission -->
+    <key>NSCameraUsageDescription</key>
+    <string>Meeting Assistant can use your camera for video interviews.</string>
+    
+    <!-- Required for macOS 14.2+ Core Audio Taps -->
+    <key>LSMinimumSystemVersion</key>
+    <string>14.2</string>
+</dict>
+</plist>

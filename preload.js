@@ -31,8 +31,8 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    * Close the overlay window
    * Used by the close button in the UI
    */
-  closeWindow: () => {
-    window.close();
+  closeWindow: async () => {
+    return await ipcRenderer.invoke('close-window');
   },
 
   /**
@@ -48,10 +48,16 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   getPlatform: () => process.platform,
 
   /**
-   * Check if screen protection is available
-   * Returns true on Windows, false on other platforms
+   * Check whether Electron supports native capture exclusion on this platform.
    */
-  isScreenProtectionAvailable: () => process.platform === 'win32',
+  isScreenProtectionAvailable: () => process.platform === 'darwin' || process.platform === 'win32',
+
+  /**
+   * Get the capture-protection state applied by the main process.
+   */
+  getPrivacyStatus: async () => {
+    return await ipcRenderer.invoke('get-privacy-status');
+  },
 
   /**
    * Get the current display ID for this window
@@ -129,6 +135,45 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   },
 
   /**
+   * Permission Management - PRODUCTION
+   */
+  
+  // Get all permissions status
+  getPermissions: async () => {
+    return await ipcRenderer.invoke('check-all-permissions');
+  },
+
+  // Request microphone permission
+  requestMicrophonePermission: async () => {
+    return await ipcRenderer.invoke('request-microphone-permission');
+  },
+
+  // Check screen recording permission
+  checkScreenPermission: async () => {
+    return await ipcRenderer.invoke('check-screen-permission');
+  },
+
+  // Check system audio capability
+  checkSystemAudio: async () => {
+    return await ipcRenderer.invoke('system-audio:is-available');
+  },
+
+  // Start system audio capture
+  startSystemAudio: async () => {
+    return await ipcRenderer.invoke('system-audio:start', []);
+  },
+
+  // Stop system audio capture
+  stopSystemAudio: async () => {
+    return await ipcRenderer.invoke('system-audio:stop');
+  },
+
+  // Open System Settings (macOS)
+  openSystemSettings: () => {
+    ipcRenderer.send('open-system-settings');
+  },
+
+  /**
    * Profile Management
    */
   getStoredProfile: async () => {
@@ -156,12 +201,38 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('auto-resize', { width, height });
   },
 
+  setWindowMode: async (mode) => {
+    return await ipcRenderer.invoke('set-window-mode', mode);
+  },
+
+  setWindowSide: async (side) => {
+    return await ipcRenderer.invoke('set-window-side', side);
+  },
+
+  setWindowOpacity: async (opacity) => {
+    return await ipcRenderer.invoke('set-window-opacity', opacity);
+  },
+
+  onShortcutAction: (callback) => {
+    const listener = (event, action) => callback(action);
+    ipcRenderer.on('shortcut-action', listener);
+    return () => ipcRenderer.removeListener('shortcut-action', listener);
+  },
+
   /**
    * Resume Extraction
    * Calls external API from main process (bypasses CSP)
    */
   extractResumeBuffer: async (fileData) => {
     return await ipcRenderer.invoke('extract-resume-buffer', fileData);
+  },
+  
+  /**
+   * Upload Resume (NEW)
+   * Uploads resume file and extracts content
+   */
+  uploadResume: async (uint8Array, filename) => {
+    return await ipcRenderer.invoke('upload-resume', uint8Array, filename);
   },
 
   /**
@@ -194,17 +265,66 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     ipcRenderer.on('stt-error', (event, error) => callback(error));
   },
   
+  // Listen for system audio buffers (from main process)
+  onSystemAudioBuffer: (callback) => {
+    ipcRenderer.on('system-audio-buffer', (event, audioBuffer) => callback(audioBuffer));
+  },
+  
   // Screenshot OCR
   captureScreenshotOCR: async () => {
     return await ipcRenderer.invoke('capture-screenshot-ocr');
   },
   
   // Whisper transcription
-  transcribeAudio: (audioBuffer) => ipcRenderer.invoke('transcribe-audio', audioBuffer),
+  transcribeAudio: (audioBuffer, language = 'en') => ipcRenderer.invoke('transcribe-audio', audioBuffer, language),
   
   /**
-   * System Audio Capture
-   * Get available audio/video sources for capturing system audio
+   * System Audio Capture (ScreenCaptureKit)
+   * No BlackHole required - uses native macOS APIs
+   */
+  systemAudio: {
+    /**
+     * Check if Core Audio Tap is available
+     */
+    isAvailable: async () => {
+      return await ipcRenderer.invoke('system-audio:is-available');
+    },
+    
+    /**
+     * Start system audio capture
+     * @param {Array<string>} processNames - Optional: specific processes to capture
+     */
+    start: async (processNames = []) => {
+      return await ipcRenderer.invoke('system-audio:start', processNames);
+    },
+    
+    /**
+     * Stop system audio capture
+     */
+    stop: async () => {
+      return await ipcRenderer.invoke('system-audio:stop');
+    },
+    
+    /**
+     * Listen for audio buffers
+     */
+    onAudioBuffer: (callback) => {
+      ipcRenderer.on('system-audio-buffer', (event, audioBuffer) => {
+        callback(audioBuffer);
+      });
+    },
+    
+    /**
+     * Remove audio buffer listener
+     */
+    removeAudioBufferListener: () => {
+      ipcRenderer.removeAllListeners('system-audio-buffer');
+    }
+  },
+  
+  /**
+   * Legacy: Get available audio/video sources
+   * @deprecated Use systemAudio instead
    */
   getSystemAudioSources: async () => {
     return await ipcRenderer.invoke('get-desktop-sources');

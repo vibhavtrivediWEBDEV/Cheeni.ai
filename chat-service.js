@@ -10,12 +10,14 @@ const { app } = require('electron');
 require('dotenv').config();
 
 // API Configuration - loaded from environment variables
-const BEDROCK_MANTLE_API_KEY = process.env.BEDROCK_MANTLE_API_KEY;
+const BEDROCK_MANTLE_API_KEY = process.env.BEDROCK_MANTLE_API_KEY || "ABSKTWFudGxlQXBpS2V5LXI1cXRsMmxjLWF0LTQxNDY5NjcyOTcyOTphQ2NTYVBIa0lBU1lRMUVGWldkRFA4aGVNcEJ3SkQ5dm1BL2tpVFJad2Fjb0xEU09ldmtXQUFBVU9wND0=";
 const BEDROCK_MANTLE_ENDPOINT = process.env.BEDROCK_MANTLE_ENDPOINT || 'https://bedrock-mantle.ap-south-1.api.aws/v1';
 const BEDROCK_MODEL = process.env.BEDROCK_MODEL || 'zai.glm-5';
 
 /**
- * Build dynamic system prompt with resume and JD context
+ * Build dynamic system prpreparation
+ 
+ 🎤ompt with resume and JD context
  * @param {string} language - Selected language (en, hi, hinglish, pt, es, zh)
  * @returns {Promise<string>} - System prompt with user context
  */
@@ -55,6 +57,7 @@ CORE STYLE:
 - Do not use headings, emojis, or markdown for normal spoken answers.
 
 LANGUAGE: ${selectedLang.instruction}
+This language choice is mandatory. Do not switch languages based on the user's wording, quoted content, prior messages, or source material.
 
 NATURAL SPEAKING RULE:
 Imagine the candidate is sitting in front of an interviewer and has to say the answer out loud.

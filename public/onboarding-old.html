@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com">
+  <title>Welcome - Setup Your AI Assistant</title>
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #f0f0f0;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 60px 40px;
+      animation: fadeIn 0.6s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 50px;
+    }
+
+    .logo {
+      font-size: 48px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 36px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 16px;
+      color: #a0a0a0;
+      line-height: 1.6;
+    }
+
+    .step {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.3s ease;
+    }
+
+    .step:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .step-number {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      margin-right: 16px;
+      color: #fff;
+    }
+
+    .step-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .step-description {
+      font-size: 14px;
+      color: #b0b0b0;
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    .upload-zone {
+      border: 2px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .upload-zone:hover {
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.08);
+    }
+
+    .upload-zone.dragover {
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.15);
+    }
+
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.6;
+    }
+
+    .upload-text {
+      font-size: 16px;
+      color: #d0d0d0;
+      margin-bottom: 8px;
+    }
+
+    .upload-hint {
+      font-size: 13px;
+      color: #888;
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    .file-selected {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(102, 126, 234, 0.15);
+      border: 1px solid #667eea;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .file-selected.active {
+      display: flex;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .file-icon {
+      font-size: 24px;
+    }
+
+    .file-name {
+      font-size: 14px;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .remove-file {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.2s ease;
+    }
+
+    .remove-file:hover {
+      background: rgba(255, 71, 87, 0.3);
+    }
+
+    .textarea-wrapper {
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 200px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 16px;
+      color: #f0f0f0;
+      font-size: 14px;
+      font-family: inherit;
+      resize: vertical;
+      transition: all 0.3s ease;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    textarea::placeholder {
+      color: #666;
+    }
+
+    .char-count {
+      text-align: right;
+      font-size: 12px;
+      color: #888;
+      margin-top: 8px;
+    }
+
+    .optional-badge {
+      display: inline-block;
+      background: rgba(102, 126, 234, 0.2);
+      color: #667eea;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 12px;
+      margin-left: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 40px;
+      gap: 16px;
+    }
+
+    .btn {
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      border: none;
+      flex: 1;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #d0d0d0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .loading {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .loading.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      margin-top: 24px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-bar.active {
+      display: block;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      width: 0%;
+      transition: width 0.3s ease;
+      animation: progress-stripe 1s linear infinite;
+    }
+
+    @keyframes progress-stripe {
+      0% { background-position: 40px 0; }
+      100% { background-position: 0 0; }
+    }
+
+    .error-message {
+      background: rgba(255, 71, 87, 0.15);
+      border: 1px solid rgba(255, 71, 87, 0.3);
+      color: #ff6b7a;
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin-top: 16px;
+      display: none;
+      font-size: 14px;
+    }
+
+    .error-message.active {
+      display: block;
+    }
+
+    .success-message {
+      background: rgba(46, 213, 115, 0.15);
+      border: 1px solid rgba(46, 213, 115, 0.3);
+      color: #2ed573;
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin-top: 16px;
+      display: none;
+      font-size: 14px;
+    }
+
+    .success-message.active {
+      display: block;
+    }
+
+    .info-box {
+      background: rgba(102, 126, 234, 0.1);
+      border-left: 4px solid #667eea;
+      padding: 16px;
+      margin-top: 20px;
+      border-radius: 8px;
+    }
+
+    .info-box p {
+      font-size: 13px;
+      color: #c0c0c0;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 40px 20px;
+      }
+
+      h1 {
+        font-size: 28px;
+      }
+
+      .step {
+        padding: 24px;
+      }
+
+      .actions {
+        flex-direction: column;
+      }
+
+      .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">🎯</div>
+      <h1>Set Up Your AI Assistant</h1>
+      <p class="subtitle">Upload your resume to get personalized, role-specific responses</p>
+    </div>
+
+    <!-- Step 1: Resume Upload -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-number">1</div>
+        <div class="step-title">Upload Your Resume</div>
+      </div>
+      <p class="step-description">
+        Your resume helps me understand your experience, skills, and background. I'll use this to provide tailored responses during interviews and discussions.
+      </p>
+
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-icon">📄</div>
+        <div class="upload-text">Click to upload or drag and drop</div>
+        <div class="upload-hint">PDF, DOC, DOCX, or TXT (MAX 10MB)</div>
+        <input type="file" id="file-input" accept=".pdf,.doc,.docx,.txt">
+      </div>
+
+      <div class="file-selected" id="file-selected">
+        <div class="file-info">
+          <span class="file-icon">✓</span>
+          <span class="file-name" id="file-name"></span>
+        </div>
+        <button class="remove-file" id="remove-file">×</button>
+      </div>
+
+      <div class="error-message" id="error-message"></div>
+
+      <div class="progress-bar" id="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Step 2: Job Description (Optional) -->
+    <div class="step">
+      <div class="step-header">
+        <div class="step-number">2</div>
+        <div class="step-title">Job Description</div>
+        <span class="optional-badge">Optional</span>
+      </div>
+      <p class="step-description">
+        Paste the job description for the role you're targeting. This helps me provide more targeted answers with relevant keywords and requirements.
+      </p>
+
+      <div class="textarea-wrapper">
+        <textarea 
+          id="jd-textarea" 
+          placeholder="Paste the job description here...
+
+Example:
+We are looking for a Senior Frontend Developer with 5+ years of experience in React, TypeScript, and modern web technologies. Experience with performance optimization, testing frameworks, and Agile methodologies is preferred..."
+        ></textarea>
+        <div class="char-count"><span id="char-count">0</span> / 10000 characters</div>
+      </div>
+
+      <div class="info-box">
+        <p><strong>💡 Tip:</strong> Adding a job description helps me tailor responses specifically for the role, matching keywords and requirements from the JD with your experience.</p>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button class="btn btn-secondary" id="skip-btn">Skip for Now</button>
+      <button class="btn btn-primary" id="finish-btn" disabled>
+        <span id="btn-text">Get Started</span>
+        <div class="loading" id="btn-loading">
+          <div class="spinner"></div>
+          <span>Processing...</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="success-message" id="success-message">
+      ✅ Setup complete! Your AI assistant is ready to help.
+    </div>
+  </div>
+
+  <script>
+    const uploadZone = document.getElementById('upload-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileSelected = document.getElementById('file-selected');
+    const fileName = document.getElementById('file-name');
+    const removeFileBtn = document.getElementById('remove-file');
+    const errorMessage = document.getElementById('error-message');
+    const progressBar = document.getElementById('progress-bar');
+    const progressFill = document.getElementById('progress-fill');
+    const jdTextarea = document.getElementById('jd-textarea');
+    const charCount = document.getElementById('char-count');
+    const finishBtn = document.getElementById('finish-btn');
+    const skipBtn = document.getElementById('skip-btn');
+    const btnText = document.getElementById('btn-text');
+    const btnLoading = document.getElementById('btn-loading');
+    const successMessage = document.getElementById('success-message');
+
+    let selectedFile = null;
+    let extractedProfile = null;
+
+    // Drag and drop handlers
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        handleFileSelection(files[0]);
+      }
+    });
+
+    uploadZone.addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFileSelection(e.target.files[0]);
+      }
+    });
+
+    removeFileBtn.addEventListener('click', () => {
+      selectedFile = null;
+      extractedProfile = null;
+      fileInput.value = '';
+      fileSelected.classList.remove('active');
+      uploadZone.style.display = 'block';
+      finishBtn.disabled = true;
+      errorMessage.classList.remove('active');
+      progressBar.classList.remove('active');
+    });
+
+    function handleFileSelection(file) {
+      // Validate file
+      const validTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+      const maxSize = 10 * 1024 * 1024; // 10MB
+
+      if (!validTypes.includes(file.type)) {
+        showError('Invalid file type. Please upload PDF, DOC, DOCX, or TXT files.');
+        return;
+      }
+
+      if (file.size > maxSize) {
+        showError('File too large. Maximum size is 10MB.');
+        return;
+      }
+
+      selectedFile = file;
+      fileName.textContent = file.name;
+      uploadZone.style.display = 'none';
+      fileSelected.classList.add('active');
+      errorMessage.classList.remove('active');
+
+      // Extract resume data
+      extractResume(file);
+    }
+
+    async function extractResume(file) {
+      progressBar.classList.add('active');
+      progressFill.style.width = '0%';
+
+      try {
+        // Simulate progress
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+          progress += 10;
+          if (progress <= 80) {
+            progressFill.style.width = progress + '%';
+          }
+        }, 200);
+
+        // Read file and convert to base64
+        const arrayBuffer = await file.arrayBuffer();
+        const uint8Array = new Uint8Array(arrayBuffer);
+        
+        // Convert to base64 using browser API
+        let binary = '';
+        uint8Array.forEach(byte => {
+          binary += String.fromCharCode(byte);
+        });
+        const base64 = btoa(binary);
+        
+        // Send to main process via IPC
+        const result = await window.overlayAPI.extractResumeBuffer({
+          name: file.name,
+          type: file.type,
+          buffer: base64
+        });
+
+        clearInterval(progressInterval);
+
+        if (!result.ok) {
+          throw new Error(result.error || 'Failed to extract resume data');
+        }
+
+        extractedProfile = result.data;
+        
+        progressFill.style.width = '100%';
+        
+        setTimeout(() => {
+          progressBar.classList.remove('active');
+          finishBtn.disabled = false;
+        }, 500);
+
+      } catch (error) {
+        progressBar.classList.remove('active');
+        showError('Failed to process resume. Please try again.');
+        console.error('Resume extraction error:', error);
+      }
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.classList.add('active');
+    }
+
+    // JD textarea character count
+    jdTextarea.addEventListener('input', () => {
+      const length = jdTextarea.value.length;
+      charCount.textContent = length;
+      
+      if (length > 10000) {
+        jdTextarea.value = jdTextarea.value.substring(0, 10000);
+        charCount.textContent = 10000;
+      }
+    });
+
+    // Finish button handler
+    finishBtn.addEventListener('click', async () => {
+      finishBtn.disabled = true;
+      btnText.style.display = 'none';
+      btnLoading.classList.add('active');
+
+      try {
+        // Save profile
+        if (extractedProfile) {
+          await window.overlayAPI.saveProfile(extractedProfile);
+        }
+
+        // Save JD
+        const jdText = jdTextarea.value.trim();
+        if (jdText) {
+          await window.overlayAPI.saveJD(jdText);
+        }
+
+        // Mark onboarding as complete
+        await window.overlayAPI.completeOnboarding();
+
+        successMessage.classList.add('active');
+
+        // Wait 2 seconds then navigate to chat UI
+        setTimeout(() => {
+          window.overlayAPI.loadChatUI();
+        }, 2000);
+
+      } catch (error) {
+        showError('Failed to save settings. Please try again.');
+        console.error('Save error:', error);
+        finishBtn.disabled = false;
+        btnText.style.display = 'inline';
+        btnLoading.classList.remove('active');
+      }
+    });
+
+    // Skip button handler
+    skipBtn.addEventListener('click', async () => {
+      const confirm = window.confirm('Skipping setup will use generic responses. You can upload your resume later in settings.');
+      if (confirm) {
+        try {
+          await window.overlayAPI.completeOnboarding();
+          
+          successMessage.textContent = '✅ Skipping setup. Redirecting to chat...';
+          successMessage.classList.add('active');
+          
+          // Navigate to chat UI after 1.5 seconds
+          setTimeout(() => {
+            window.overlayAPI.loadChatUI();
+          }, 1500);
+        } catch (error) {
+          console.error('Skip error:', error);
+        }
+      }
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        uploadZone.style.display = 'block';
+        fileSelected.classList.remove('active');
+        selectedFile = null;
+      }
+
+      if (e.key === 'Enter' && !finishBtn.disabled) {
+        finishBtn.click();
+      }
+    });
+
+    // Check for existing profile on load
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const existing = await window.overlayAPI.getStoredProfile();
+        
+        if (existing.ok && existing.profile) {
+          // Profile exists - show message and redirect to chat
+          console.log('✅ Existing profile found, redirecting to chat');
+          successMessage.textContent = '✅ Welcome back! Redirecting to chat...';
+          successMessage.classList.add('active');
+          
+          setTimeout(() => {
+            window.overlayAPI.loadChatUI();
+          }, 1500);
+        } else {
+          console.log('ℹ️ No existing profile, showing onboarding');
+        }
+      } catch (error) {
+        console.error('Error checking existing profile:', error);
+      }
+    });
+  </script>
+</body>
+</html>

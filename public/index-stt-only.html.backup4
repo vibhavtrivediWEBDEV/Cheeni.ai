@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https:;">
+    <title>Cheeni.ai - Speech to Text + GLM Chat</title>
+    
+  <style>
+    /* =========================================================
+       CHEENI.AI — PREMIUM BLACK GLASS OVERLAY
+       Transparent / Executive / Meeting-focused UI
+       ========================================================= */
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    :root {
+        --glass-black: rgba(8, 9, 12, 0.48);
+        --glass-dark: rgba(10, 11, 15, 0.58);
+        --glass-card: rgba(18, 19, 24, 0.42);
+        --glass-light: rgba(255, 255, 255, 0.055);
+        --glass-border: rgba(255, 255, 255, 0.12);
+
+        --text-primary: rgba(255, 255, 255, 0.94);
+        --text-secondary: rgba(255, 255, 255, 0.66);
+        --text-muted: rgba(255, 255, 255, 0.42);
+
+        --blue: #7db7ff;
+        --green: #63e6a4;
+        --red: #ff6b6b;
+
+        --radius-xl: 18px;
+        --radius-lg: 14px;
+        --radius-md: 11px;
+    }
+
+    html,
+    body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+
+        /*
+         * IMPORTANT:
+         * Keep the page itself transparent so the Electron
+         * window can show the application behind it.
+         */
+        background: transparent !important;
+
+        font-family:
+            -apple-system,
+            BlinkMacSystemFont,
+            "SF Pro Display",
+            "SF Pro Text",
+            "Segoe UI",
+            Roboto,
+            Helvetica,
+            Arial,
+            sans-serif;
+
+        color: var(--text-primary);
+
+        overflow: hidden;
+        user-select: none;
+
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        
+        /* INTERVIEW MODE: Force default cursor - NEVER show resize arrows */
+        cursor: default !important;
+    }
+
+    /* =========================================================
+       MAIN GLASS SHELL
+       ========================================================= */
+
+    #cheeni-container {
+        width: 100vw;
+        height: 100vh;
+
+        /*
+         * Black transparent glass.
+         * The background application remains visible underneath.
+         */
+        background:
+            linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.055) 0%,
+                rgba(255, 255, 255, 0.015) 35%,
+                rgba(0, 0, 0, 0.28) 100%
+            ),
+            rgba(5, 6, 9, 0.46);
+
+        backdrop-filter:
+            blur(22px)
+            saturate(135%)
+            brightness(72%);
+
+        -webkit-backdrop-filter:
+            blur(22px)
+            saturate(135%)
+            brightness(72%);
+
+        border: 1px solid rgba(255, 255, 255, 0.13);
+
+        border-radius: var(--radius-xl);
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+
+        /*
+         * Subtle premium depth.
+         */
+        box-shadow:
+            0 25px 70px rgba(0, 0, 0, 0.32),
+            0 8px 30px rgba(0, 0, 0, 0.24),
+            inset 0 1px 0 rgba(255, 255, 255, 0.09),
+            inset 0 -1px 0 rgba(255, 255, 255, 0.025);
+
+        position: relative;
+    }
+
+    /*
+     * Very subtle glass reflection.
+     */
+    #cheeni-container::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+
+        pointer-events: none;
+
+        background:
+            linear-gradient(
+                115deg,
+                rgba(255,255,255,0.075) 0%,
+                rgba(255,255,255,0.018) 18%,
+                transparent 40%
+            );
+
+        opacity: 0.7;
+
+        z-index: 0;
+    }
+
+    #cheeni-container > * {
+        position: relative;
+        z-index: 1;
+    }
+
+
+    /* =========================================================
+       CONTROL BAR
+       ========================================================= */
+
+    #control-bar {
+        height: 54px;
+
+        flex-shrink: 0;
+
+        background:
+            linear-gradient(
+                180deg,
+                rgba(255,255,255,0.055),
+                rgba(255,255,255,0.015)
+            ),
+            rgba(7, 8, 11, 0.42);
+
+        backdrop-filter: blur(28px) saturate(130%);
+        -webkit-backdrop-filter: blur(28px) saturate(130%);
+
+        border-bottom: 1px solid rgba(255,255,255,0.09);
+
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        padding: 0 14px;
+
+        -webkit-app-region: drag;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.045);
+    }
+
+    .control-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+
+        min-width: 0;
+    }
+
+    .indicator {
+        width: 8px;
+        height: 8px;
+
+        border-radius: 50%;
+
+        background: rgba(255,255,255,0.28);
+
+        box-shadow:
+            0 0 0 3px rgba(255,255,255,0.025);
+
+        transition:
+            background 0.25s ease,
+            box-shadow 0.25s ease,
+            transform 0.25s ease;
+    }
+
+    .indicator.active {
+        background: var(--green);
+
+        box-shadow:
+            0 0 0 3px rgba(99,230,164,0.08),
+            0 0 16px rgba(99,230,164,0.65);
+
+        animation: premiumPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes premiumPulse {
+        0%, 100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.72;
+            transform: scale(0.86);
+        }
+    }
+
+
+    /* =========================================================
+       CONTROL BUTTONS
+       ========================================================= */
+
+    .control-buttons {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+
+        -webkit-app-region: no-drag;
+    }
+
+    .btn {
+        height: 34px;
+
+        padding: 0 13px;
+
+        background:
+            linear-gradient(
+                180deg,
+                rgba(255,255,255,0.075),
+                rgba(255,255,255,0.025)
+            );
+
+        border: 1px solid rgba(255,255,255,0.11);
+
+        border-radius: 9px;
+
+        color: rgba(255,255,255,0.82);
+
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+
+        cursor: pointer;
+
+        transition:
+            background 0.2s ease,
+            border-color 0.2s ease,
+            transform 0.2s ease,
+            box-shadow 0.2s ease;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.05),
+            0 2px 8px rgba(0,0,0,0.14);
+    }
+
+    .btn:hover {
+        background:
+            linear-gradient(
+                180deg,
+                rgba(255,255,255,0.115),
+                rgba(255,255,255,0.045)
+            );
+
+        border-color: rgba(255,255,255,0.19);
+
+        color: white;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.07),
+            0 4px 14px rgba(0,0,0,0.22);
+    }
+
+    .btn:active {
+        transform: scale(0.97);
+    }
+
+    .btn.primary {
+        background:
+            linear-gradient(
+                135deg,
+                rgba(79,145,220,0.30),
+                rgba(48,105,177,0.18)
+            );
+
+        border-color: rgba(117,177,255,0.34);
+
+        color: rgba(235,245,255,0.96);
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.09),
+            0 4px 16px rgba(50,110,190,0.14);
+    }
+
+    .btn.primary:hover {
+        background:
+            linear-gradient(
+                135deg,
+                rgba(92,158,235,0.40),
+                rgba(48,105,177,0.25)
+            );
+
+        border-color: rgba(130,190,255,0.48);
+
+        box-shadow:
+            0 5px 20px rgba(60,130,220,0.20);
+    }
+
+    .btn.danger {
+        background: rgba(255,70,70,0.12);
+
+        border-color: rgba(255,100,100,0.25);
+
+        color: #ff8b8b;
+    }
+
+    .btn.danger:hover {
+        background: rgba(255,70,70,0.20);
+        border-color: rgba(255,110,110,0.40);
+    }
+
+
+    /* =========================================================
+       MESSAGE TOGGLE
+       ========================================================= */
+
+    .message-toggle {
+        width: 36px;
+        height: 34px;
+
+        padding: 0;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        background:
+            linear-gradient(
+                135deg,
+                rgba(255,255,255,0.11),
+                rgba(255,255,255,0.035)
+            );
+
+        border: 1px solid rgba(255,255,255,0.15);
+
+        border-radius: 9px;
+
+        color: rgba(255,255,255,0.82);
+
+        font-size: 15px;
+
+        cursor: pointer;
+
+        transition: all 0.2s ease;
+
+        -webkit-app-region: no-drag;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.08),
+            0 3px 12px rgba(0,0,0,0.18);
+    }
+
+    .message-toggle:hover {
+        background: rgba(255,255,255,0.13);
+
+        border-color: rgba(255,255,255,0.25);
+
+        color: white;
+
+        transform: translateY(-1px);
+    }
+
+    .message-toggle:active {
+        transform: scale(0.95);
+    }
+
+    /* =========================================================
+       LANGUAGE SELECTOR
+       ========================================================= */
+
+    .language-selector {
+        position: relative;
+        width: 36px;
+        height: 34px;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        background:
+            linear-gradient(
+                135deg,
+                rgba(139, 92, 246, 0.18),
+                rgba(139, 92, 246, 0.08)
+            );
+
+        border: 1px solid rgba(139, 92, 246, 0.25);
+
+        border-radius: 9px;
+
+        color: #a78bfa;
+
+        font-size: 13px;
+        font-weight: 700;
+
+        cursor: pointer;
+
+        transition: all 0.2s ease;
+
+        -webkit-app-region: no-drag;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.08),
+            0 3px 12px rgba(0,0,0,0.18);
+    }
+
+    .language-selector:hover {
+        background: rgba(139, 92, 246, 0.25);
+
+        border-color: rgba(139, 92, 246, 0.4);
+
+        color: #c4b5fd;
+
+        transform: translateY(-1px);
+    }
+
+    .language-selector:active {
+        transform: scale(0.95);
+    }
+
+    /* Language Dropdown */
+    .language-dropdown {
+        position: absolute;
+        top: 38px;
+        right: 0;
+        background: rgba(20, 21, 26, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 11px;
+        padding: 6px 0;
+        min-width: 130px;
+        display: none;
+        flex-direction: column;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        z-index: 1000;
+    }
+
+    .language-selector.active .language-dropdown {
+        display: flex;
+    }
+
+    .language-option {
+        padding: 9px 14px;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.82);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .language-option:last-child {
+        border-bottom: none;
+    }
+
+    .language-option:hover {
+        background: rgba(139, 92, 246, 0.15);
+    }
+
+    .language-option.active {
+        background: rgba(139, 92, 246, 0.25);
+        color: #a78bfa;
+        font-weight: 600;
+    }
+
+    .language-flag {
+        font-size: 15px;
+    }
+
+
+    /* =========================================================
+       MAIN CONTENT
+       ========================================================= */
+
+    #main-content {
+        flex: 1;
+
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+
+        background: transparent;
+    }
+
+
+    /* =========================================================
+       STATUS BAR
+       ========================================================= */
+
+    #status-bar {
+        min-height: 38px;
+
+        padding: 0 16px;
+
+        background:
+            rgba(0,0,0,0.16);
+
+        border-bottom: 1px solid rgba(255,255,255,0.065);
+
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        font-size: 10px;
+
+        color: var(--text-muted);
+
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+    }
+
+    .status-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .status-dot {
+        width: 6px;
+        height: 6px;
+
+        border-radius: 50%;
+
+        background: rgba(255,255,255,0.25);
+
+        box-shadow: 0 0 0 2px rgba(255,255,255,0.025);
+    }
+
+    .status-dot.connected {
+        background: var(--green);
+
+        box-shadow:
+            0 0 0 2px rgba(99,230,164,0.08),
+            0 0 10px rgba(99,230,164,0.55);
+    }
+
+    .status-dot.error {
+        background: var(--red);
+
+        box-shadow:
+            0 0 0 2px rgba(255,107,107,0.08),
+            0 0 10px rgba(255,107,107,0.45);
+    }
+
+
+    /* =========================================================
+       CHAT
+       ========================================================= */
+
+    #chat-container {
+        flex: 1;
+
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+
+        overflow: hidden;
+
+        background: transparent;
+    }
+
+    #chat-messages {
+        flex: 1;
+
+        min-height: 0;
+
+        overflow-y: auto;
+
+        padding: 18px;
+
+        scroll-behavior: smooth;
+
+        /*
+         * Keep background transparent.
+         * This is what allows the meeting/browser behind
+         * the overlay to remain visible.
+         */
+        background: transparent;
+    }
+
+
+    /* =========================================================
+       MESSAGE CARDS
+       ========================================================= */
+
+    .message {
+        margin-bottom: 13px;
+
+        padding: 14px 15px;
+
+        /*
+         * Very transparent black glass.
+         */
+        background:
+            linear-gradient(
+                135deg,
+                rgba(255,255,255,0.055),
+                rgba(255,255,255,0.018)
+            ),
+            rgba(8,9,12,0.36);
+
+        backdrop-filter:
+            blur(18px)
+            saturate(125%);
+
+        -webkit-backdrop-filter:
+            blur(18px)
+            saturate(125%);
+
+        border: 1px solid rgba(255,255,255,0.085);
+
+        border-left: 2px solid rgba(125,183,255,0.72);
+
+        border-radius: var(--radius-lg);
+
+        box-shadow:
+            0 8px 24px rgba(0,0,0,0.16),
+            inset 0 1px 0 rgba(255,255,255,0.045);
+
+        transition:
+            background 0.2s ease,
+            border-color 0.2s ease;
+    }
+
+    .message:hover {
+        background:
+            linear-gradient(
+                135deg,
+                rgba(255,255,255,0.075),
+                rgba(255,255,255,0.025)
+            ),
+            rgba(8,9,12,0.40);
+
+        border-color: rgba(255,255,255,0.12);
+    }
+
+    .message.user {
+        border-left-color: rgba(99,230,164,0.78);
+
+        background:
+            linear-gradient(
+                135deg,
+                rgba(99,230,164,0.035),
+                rgba(255,255,255,0.015)
+            ),
+            rgba(5,9,8,0.34);
+    }
+
+    .message.hidden-message {
+        display: none;
+    }
+
+    .message.visible-message {
+        display: block;
+    }
+
+
+    /* =========================================================
+       MESSAGE HEADER
+       ========================================================= */
+
+    .message-header {
+        display: flex;
+        align-items: center;
+
+        font-size: 9px;
+
+        text-transform: uppercase;
+
+        letter-spacing: 0.9px;
+
+        margin-bottom: 9px;
+
+        color: rgba(255,255,255,0.43);
+
+        font-weight: 600;
+    }
+
+    .message.user .message-header {
+        color: rgba(99,230,164,0.65);
+    }
+
+
+    /* =========================================================
+       MESSAGE TEXT
+       ========================================================= */
+
+    .message-text {
+        font-size: 13px;
+
+        line-height: 1.68;
+
+        color: rgba(255,255,255,0.87);
+
+        font-weight: 400;
+
+        letter-spacing: 0.05px;
+
+        user-select: text;
+
+        overflow-wrap: break-word;
+    }
+
+    .message-text p {
+        margin: 0 0 9px;
+    }
+
+    .message-text p:last-child {
+        margin-bottom: 0;
+    }
+
+    .message-text ul,
+    .message-text ol {
+        margin: 8px 0 10px 20px;
+
+        padding: 0;
+    }
+
+    .message-text li {
+        margin-bottom: 5px;
+
+        color: rgba(255,255,255,0.78);
+
+        line-height: 1.55;
+    }
+
+    .message-text strong {
+        color: #ffffff;
+
+        font-weight: 700;
+
+        background: none;
+
+        -webkit-text-fill-color: initial;
+
+        text-shadow:
+            0 0 18px rgba(255,255,255,0.10);
+    }
+
+    .message-text h2 {
+        margin-top: 15px;
+        margin-bottom: 8px;
+
+        font-size: 15px;
+
+        line-height: 1.35;
+
+        color: rgba(255,255,255,0.96);
+
+        font-weight: 700;
+
+        background: none;
+
+        -webkit-text-fill-color: initial;
+    }
+
+    .message-text h3 {
+        margin-top: 13px;
+        margin-bottom: 7px;
+
+        font-size: 13px;
+
+        line-height: 1.4;
+
+        color: rgba(180,210,255,0.94);
+
+        font-weight: 650;
+
+        background: none;
+
+        -webkit-text-fill-color: initial;
+    }
+
+    .message-text code:not(pre code) {
+        padding: 2px 5px;
+
+        border-radius: 5px;
+
+        background: rgba(255,255,255,0.08);
+
+        border: 1px solid rgba(255,255,255,0.08);
+
+        color: #d7e7ff;
+
+        font-family:
+            "SF Mono",
+            "Menlo",
+            "Monaco",
+            "Cascadia Code",
+            monospace;
+
+        font-size: 11px;
+    }
+
+
+    /* =========================================================
+       MESSAGE META
+       ========================================================= */
+
+    .message-meta {
+        font-size: 9px;
+
+        color: rgba(255,255,255,0.30);
+
+        margin-top: 9px;
+
+        letter-spacing: 0.2px;
+    }
+
+
+    /* =========================================================
+       INPUT AREA
+       ========================================================= */
+
+    #input-area {
+        flex-shrink: 0;
+
+        padding: 12px 15px 14px;
+
+        background:
+            linear-gradient(
+                180deg,
+                rgba(0,0,0,0.08),
+                rgba(0,0,0,0.26)
+            );
+
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+
+        border-top: 1px solid rgba(255,255,255,0.075);
+    }
+
+    #input-container {
+        display: flex;
+
+        gap: 8px;
+
+        align-items: center;
+    }
+
+    #message-input {
+        flex: 1;
+
+        height: 38px;
+
+        padding: 0 13px;
+
+        background:
+            linear-gradient(
+                180deg,
+                rgba(255,255,255,0.065),
+                rgba(255,255,255,0.025)
+            ),
+            rgba(0,0,0,0.24);
+
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+
+        border: 1px solid rgba(255,255,255,0.11);
+
+        border-radius: 10px;
+
+        color: rgba(255,255,255,0.91);
+
+        font-family: inherit;
+
+        font-size: 12px;
+
+        outline: none;
+
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,0.04),
+            0 3px 12px rgba(0,0,0,0.12);
+
+        transition:
+            border-color 0.2s ease,
+            background 0.2s ease,
+            box-shadow 0.2s ease;
+    }
+
+    #message-input::placeholder {
+        color: rgba(255,255,255,0.34);
+    }
+
+    #message-input:focus {
+        background:
+            linear-gradient(
+                180deg,
+                rgba(255,255,255,0.075),
+                rgba(255,255,255,0.028)
+            ),
+            rgba(0,0,0,0.28);
+
+        border-color: rgba(125,183,255,0.42);
+
+        box-shadow:
+            0 0 0 3px rgba(125,183,255,0.055),
+            inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+
+    /* =========================================================
+       ERROR
+       ========================================================= */
+
+    .error-banner {
+        background:
+            linear-gradient(
+                135deg,
+                rgba(255,80,80,0.13),
+                rgba(255,30,30,0.055)
+            );
+
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+
+        border: 1px solid rgba(255,100,100,0.22);
+
+        border-radius: 10px;
+
+        padding: 10px 13px;
+
+        margin: 10px 15px;
+
+        color: rgba(255,150,150,0.94);
+
+        font-size: 11px;
+
+        line-height: 1.5;
+
+        display: none;
+
+        box-shadow:
+            0 5px 18px rgba(0,0,0,0.14);
+    }
+
+    .error-banner.visible {
+        display: block;
+    }
+
+
+    /* =========================================================
+       SCROLLBAR — ULTRA SUBTLE
+       ========================================================= */
+
+    #chat-messages::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    #chat-messages::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    #chat-messages::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,0.13);
+
+        border-radius: 10px;
+    }
+
+    #chat-messages::-webkit-scrollbar-thumb:hover {
+        background: rgba(255,255,255,0.22);
+    }
+
+
+    /* =========================================================
+       SELECTION
+       ========================================================= */
+
+    .message-text ::selection {
+        background: rgba(125,183,255,0.28);
+        color: white;
+    }
+
+
+    /* =========================================================
+       RESPONSIVE COMPACT MODE
+       ========================================================= */
+
+    @media (max-width: 700px) {
+        #control-bar {
+            padding: 0 10px;
+        }
+
+        .control-buttons {
+            gap: 5px;
+        }
+
+        .btn {
+            padding: 0 9px;
+        }
+
+        #chat-messages {
+            padding: 12px;
+        }
+
+        .message {
+            padding: 12px;
+        }
+    }
+</style>
+</head>
+<body>
+    <div id="cheeni-container">
+        <!-- Control Bar -->
+        <div id="control-bar">
+            <div class="control-left">
+                <div class="indicator" id="mic-indicator"></div>
+                <span id="mic-status" style="font-size: 11px; color: #888;">🎙 Ready</span>
+            </div>
+            
+            <div class="control-buttons">
+                <!-- Language Selector -->
+                <div class="language-selector" id="languageSelector" title="Select language">
+                    EN
+                    <div class="language-dropdown">
+                        <div class="language-option active" data-lang="en" data-flag="🇬🇧">
+                            <span class="language-flag">🇬🇧</span>
+                            <span>English</span>
+                        </div>
+                        <div class="language-option" data-lang="hi" data-flag="🇮🇳">
+                            <span class="language-flag">🇮🇳</span>
+                            <span>हिंदी</span>
+                        </div>
+                        <div class="language-option" data-lang="hinglish" data-flag="🇮🇳">
+                            <span class="language-flag">🇮🇳</span>
+                            <span>Hinglish</span>
+                        </div>
+                        <div class="language-option" data-lang="pt" data-flag="🇵🇹">
+                            <span class="language-flag">🇵🇹</span>
+                            <span>Português</span>
+                        </div>
+                        <div class="language-option" data-lang="es" data-flag="🇪🇸">
+                            <span class="language-flag">🇪🇸</span>
+                            <span>Español</span>
+                        </div>
+                        <div class="language-option" data-lang="zh" data-flag="🇨🇳">
+                            <span class="language-flag">🇨🇳</span>
+                            <span>中文</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="message-toggle" id="messageToggle" title="Toggle all messages">👁️</button>
+                <button class="btn primary" id="btn-mic" title="Use default microphone">🎙 Mic</button>
+                <button class="btn" id="btn-system-audio-capture" title="Capture System Audio (BlackHole)">🔊 System Audio</button>
+                <button class="btn" id="btn-screenshot" title="Capture & Analyze Screen">📸</button>
+                <button class="btn" id="btn-update-profile" title="Update Resume / JD">⚙️</button>
+                <button class="btn" id="btn-settings" title="Settings">🔧</button>
+                <button class="btn" id="btn-clear">Clear</button>
+                <button class="btn" id="btn-close">✕</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div id="main-content">
+            <!-- Status Bar -->
+            <div id="status-bar">
+                <div class="status-item">
+                    <span>STT:</span>
+                    <div class="status-dot" id="stt-status"></div>
+                    <span id="stt-status-text">Ready</span>
+                </div>
+                <div class="status-item">
+                    <span>GLM-5:</span>
+                    <div class="status-dot" id="glm-status"></div>
+                    <span id="glm-status-text">Ready</span>
+                </div>
+            </div>
+
+            <!-- Error Banner -->
+            <div class="error-banner" id="error-banner"></div>
+
+            <!-- Chat Container -->
+            <div id="chat-container">
+                <div id="chat-messages"></div>
+
+                <!-- Input Area -->
+                <div id="input-area">
+                    <div id="input-container">
+                        <input type="text" id="message-input" placeholder="Type a message... (Speech will auto-send to GLM-5)">
+                        <button class="btn primary" id="btn-send">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Response Parser and Code Viewer -->
+    <script src="response-parser.js"></script>
+    <script src="code-viewer.js"></script>
+
+    <script>
+        /**
+         * Cheeni.ai - Speech to Text + GLM Chat (NO TTS)
+         * Uses system Speech Recognition only
+         */
+
+        // Configuration
+        const CONFIG = {
+            MAX_ERRORS: 2,  // Stop auto-restart after 2 errors
+            DEBOUNCE_DELAY: 1200, // Debounce speech results (1.2 seconds)
+            MIN_TRANSCRIPT_LENGTH: 2 // Minimum words to send
+        };
+
+        // State
+        const state = {
+            conversationHistory: [],
+            speechSupported: false,
+            recognition: null,
+            isListening: false,
+            isCapturingSystemAudio: false,
+            selectedDeviceId: null, // Selected audio device ID
+            errorCount: 0,
+            partialTranscript: '',
+            showAllMessages: false, // By default, show only last message
+            selectedLanguage: 'en', // Selected language for GLM responses
+            debounceTimer: null,
+            lastTranscript: ''
+        };
+
+        // DOM Elements
+        const elements = {
+            micIndicator: document.getElementById('mic-indicator'),
+            micStatus: document.getElementById('mic-status'),
+            sttStatus: document.getElementById('stt-status'),
+            sttStatusText: document.getElementById('stt-status-text'),
+            glmStatus: document.getElementById('glm-status'),
+            glmStatusText: document.getElementById('glm-status-text'),
+            errorBanner: document.getElementById('error-banner'),
+            chatMessages: document.getElementById('chat-messages'),
+            messageInput: document.getElementById('message-input'),
+            btnMic: document.getElementById('btn-mic'),
+            btnSystemAudioCapture: document.getElementById('btn-system-audio-capture'),
+            btnScreenshot: document.getElementById('btn-screenshot'),
+            btnSend: document.getElementById('btn-send'),
+            btnClear: document.getElementById('btn-clear'),
+            btnClose: document.getElementById('btn-close'),
+            btnSettings: document.getElementById('btn-settings'),
+            btnUpdateProfile: document.getElementById('btn-update-profile'),
+            messageToggle: document.getElementById('messageToggle'),
+            languageSelector: document.getElementById('languageSelector'),
+            languageOptions: document.querySelectorAll('.language-option')
+        };
+
+        /**
+         * Initialize Speech Recognition (MediaRecorder + Whisper)
+         * Uses local Whisper via Electron IPC (100% offline, no network)
+         */
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let systemAudioRecorder = null;
+        let isSystemAudioCapturing = false;
+        let systemAudioChunks = [];
+        
+        async function initializeSpeech() {
+            // Check if Whisper transcription is available
+            if (window.overlayAPI && window.overlayAPI.transcribeAudio) {
+                console.log('✅ Whisper STT available via IPC');
+                state.speechSupported = true;
+                elements.sttStatus.classList.add('connected');
+                elements.sttStatusText.textContent = 'Whisper Ready';
+                
+                elements.sttStatus.classList.add('connected');
+                elements.sttStatusText.textContent = 'Whisper Ready';
+                
+                return true;
+            }
+            
+            console.error('❌ Whisper transcribeAudio not available');
+            elements.sttStatusText.textContent = 'Not Available';
+            elements.sttStatus.classList.add('error');
+            return false;
+        }
+
+        /**
+         * Start listening (MediaRecorder)
+         */
+        async function startListening() {
+            try {
+                // ALWAYS use default microphone for "🎙 Mic" button (NOT BlackHole)
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                // Log selected device
+                const track = stream.getAudioTracks()[0];
+                console.log('🎤 Using default microphone:', track.label);
+                
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    const arrayBuffer = await audioBlob.arrayBuffer();
+
+                    elements.glmStatusText.textContent = 'Transcribing...';
+                    elements.sttStatusText.textContent = 'Processing...';
+                    
+                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer);
+
+                    if (result.success && result.text) {
+                        addMessage('user', result.text, 'speech');
+                        sendToGLM(result.text);
+                        elements.sttStatusText.textContent = 'Whisper Ready';
+                    } else {
+                        showError('Transcription failed: ' + (result.error || 'Unknown error'));
+                        elements.sttStatusText.textContent = 'Error';
+                    }
+                    
+                    elements.glmStatusText.textContent = 'Connected';
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
+                state.isListening = true;
+                updateMicStatus('LISTENING', 'active');
+                elements.btnMic.textContent = '🔴 Stop';
+                elements.btnMic.classList.add('danger');
+                elements.errorBanner.classList.remove('visible');
+                elements.sttStatusText.textContent = 'Recording...';
+                
+            } catch (error) {
+                console.error('Failed to start microphone:', error);
+                showError('Failed to start microphone: ' + error.message);
+                state.isListening = false;
+            }
+        }
+
+        /**
+         * Stop listening (MediaRecorder)
+         */
+        function stopListening() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            state.isListening = false;
+            updateMicStatus('IDLE', '');
+            elements.btnMic.textContent = '🎙 Mic';
+            elements.btnMic.classList.remove('danger');
+            elements.errorBanner.classList.remove('visible');
+            elements.sttStatusText.textContent = 'Whisper Ready';
+        }
+
+        /**
+         * Update mic status
+         */
+        function updateMicStatus(status, indicatorClass) {
+            elements.micStatus.textContent = `🎙 ${status}`;
+            elements.micIndicator.classList.remove('active');
+            if (indicatorClass) {
+                elements.micIndicator.classList.add(indicatorClass);
+            }
+        }
+
+        /**
+         * Send message to GLM-5 via IPC bridge
+         */
+        async function sendToGLM(message) {
+            console.log('📤 sendToGLM called with:', message.substring(0, 100));
+            
+            // Add to history
+            state.conversationHistory.push({
+                role: 'user',
+                content: message
+            });
+
+            elements.glmStatusText.textContent = 'Thinking...';
+            elements.glmStatus.classList.remove('connected');
+
+            try {
+                console.log('🔄 Calling window.overlayAPI.glmChat...');
+                console.log('📊 History length:', state.conversationHistory.length);
+                console.log('🌐 Language:', state.selectedLanguage);
+                
+                // Use IPC bridge with language parameter
+                const result = await window.overlayAPI.glmChat(message, state.conversationHistory, state.selectedLanguage);
+
+                console.log('📥 GLM response:', result);
+
+                if (!result.success) {
+                    throw new Error(result.error || 'Unknown error');
+                }
+
+                const assistantMessage = result.response;
+                console.log('✅ GLM message:', assistantMessage.substring(0, 100));
+
+                // Add assistant response
+                state.conversationHistory.push({
+                    role: 'assistant',
+                    content: assistantMessage
+                });
+
+                addMessage('assistant', assistantMessage, 'text');
+                
+                elements.glmStatus.classList.add('connected');
+                elements.glmStatusText.textContent = 'Ready';
+                elements.errorBanner.classList.remove('visible');
+
+            } catch (error) {
+                console.error('❌ GLM API error:', error);
+                showError('Failed to connect to GLM-5: ' + error.message);
+                elements.glmStatus.classList.add('error');
+                elements.glmStatusText.textContent = 'Error';
+            }
+        }
+
+        /**
+         * Add message to chat
+         */
+        function addMessage(role, content, inputType) {
+            const timestamp = new Date().toLocaleTimeString();
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'message-header';
+            headerDiv.textContent = `${role === 'user' ? '👤 YOU' : '🤖 CHEENI'} (${inputType})`;
+            
+            const textDiv = document.createElement('div');
+            textDiv.className = 'message-text';
+            
+            // Parse and render response
+            if (role === 'assistant' && window.ResponseParser) {
+                renderParsedResponse(textDiv, content);
+            } else {
+                textDiv.innerHTML = escapeHtml(content);
+            }
+            
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'message-meta';
+            metaDiv.textContent = timestamp;
+            
+            messageDiv.appendChild(headerDiv);
+            messageDiv.appendChild(textDiv);
+            messageDiv.appendChild(metaDiv);
+            
+            elements.chatMessages.appendChild(messageDiv);
+            elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+            
+            // Update message visibility
+            updateMessageVisibility();
+        }
+
+        /**
+         * Toggle message visibility (show all vs only last)
+         */
+        function toggleMessages() {
+            state.showAllMessages = !state.showAllMessages;
+            updateMessageVisibility();
+            
+            // Update button icon and title
+            elements.messageToggle.textContent = state.showAllMessages ? '👁️‍🗨️' : '👁️';
+            elements.messageToggle.title = state.showAllMessages ? 'Show only last message' : 'Show all messages';
+        }
+
+        /**
+         * Language Selector Functions
+         */
+        function toggleLanguageDropdown() {
+            elements.languageSelector.classList.toggle('active');
+        }
+
+        function selectLanguage(lang, flag) {
+            state.selectedLanguage = lang;
+            
+            // Update button text
+            const langText = lang.toUpperCase();
+            elements.languageSelector.firstChild.textContent = langText;
+            
+            // Update active state
+            elements.languageOptions.forEach(opt => {
+                opt.classList.remove('active');
+                if (opt.dataset.lang === lang) {
+                    opt.classList.add('active');
+                }
+            });
+            
+            // Close dropdown
+            elements.languageSelector.classList.remove('active');
+            
+            console.log(`🌐 Language changed to: ${lang.toUpperCase()}`);
+        }
+
+        /**
+         * Update message visibility based on state
+         */
+        function updateMessageVisibility() {
+            const messages = elements.chatMessages.querySelectorAll('.message');
+            const totalMessages = messages.length;
+            
+            if (totalMessages === 0) return;
+            
+            if (state.showAllMessages) {
+                // Show all messages
+                messages.forEach(msg => {
+                    msg.classList.remove('hidden-message');
+                    msg.classList.add('visible-message');
+                });
+            } else {
+                // Show only last 2 messages (question + answer)
+                messages.forEach((msg, index) => {
+                    if (index >= totalMessages - 2) {
+                        // Show last 2 messages
+                        msg.classList.remove('hidden-message');
+                        msg.classList.add('visible-message');
+                    } else {
+                        // Hide older messages
+                        msg.classList.remove('visible-message');
+                        msg.classList.add('hidden-message');
+                    }
+                });
+            }
+        }
+
+        /**
+         * Code viewer instance
+         */
+        let codeViewer = null;
+        
+        /**
+         * Initialize code viewer
+         */
+        function initCodeViewer() {
+            if (window.CodeViewer && !codeViewer) {
+                codeViewer = new window.CodeViewer();
+                console.log('✅ Code Viewer initialized');
+            }
+        }
+
+        /**
+         * Render parsed AI response
+         */
+        function renderParsedResponse(container, responseText) {
+            if (!window.ResponseParser) {
+                container.textContent = responseText;
+                return;
+            }
+
+            initCodeViewer();
+
+            const blocks = window.ResponseParser.parseAIResponse(responseText);
+            
+            blocks.forEach(block => {
+                if (block.type === 'text') {
+                    const textDiv = document.createElement('div');
+                    textDiv.innerHTML = window.ResponseParser.processMarkdown(block.content);
+                    container.appendChild(textDiv);
+                } else if (block.type === 'code') {
+                    if (codeViewer) {
+                        const codeViewerEl = codeViewer.render(
+                            block.content,
+                            block.language,
+                            block.incomplete
+                        );
+                        container.appendChild(codeViewerEl);
+                    } else {
+                        const pre = document.createElement('pre');
+                        const code = document.createElement('code');
+                        code.textContent = block.content;
+                        pre.appendChild(code);
+                        container.appendChild(pre);
+                    }
+                }
+            });
+        }
+
+        /**
+         * Show error
+         */
+        function showError(message) {
+            elements.errorBanner.textContent = message;
+            elements.errorBanner.classList.add('visible');
+            setTimeout(() => {
+                elements.errorBanner.classList.remove('visible');
+            }, 5000);
+        }
+
+        /**
+         * Escape HTML
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Event Listeners
+         */
+        elements.btnMic.addEventListener('click', () => {
+            if (state.isListening) {
+                stopListening();
+            } else {
+                state.errorCount = 0;
+                elements.errorBanner.classList.remove('visible');
+                startListening();
+                elements.btnMic.textContent = '🔴 Stop';
+                elements.btnMic.classList.add('danger');
+            }
+        });
+
+        // System audio state
+        let systemAudioRecorder = null;
+        let isSystemAudioCapturing = false;
+        let systemAudioStream = null;
+        
+        elements.btnSystemAudioCapture.addEventListener('click', async () => {
+            // Check if already recording - STOP
+            if (isSystemAudioCapturing) {
+                console.log('🛑 Stopping system audio capture...');
+                const result = await window.electron.systemAudio.stop();
+                isSystemAudioCapturing = false;
+                elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                elements.sttStatusText.textContent = 'Whisper Ready';
+                return;
+            }
+            
+            // START recording
+            try {
+                console.log('🎧 Starting Core Audio Tap capture...');
+                elements.btnSystemAudioCapture.textContent = '⏹ Stop Audio';
+                elements.sttStatusText.textContent = 'Capturing System Audio...';
+                
+                // Use Core Audio Tap (no BlackHole required)
+                const result = await window.electron.systemAudio.start([]);
+                
+                if (result.success) {
+                    console.log('✅ System audio capture started via Core Audio Tap');
+                    isSystemAudioCapturing = true;
+                    elements.sttStatusText.textContent = '🎵 Recording System Audio...';
+                    showNotification('System audio capture started', 'success');
+                } else {
+                    console.error('❌ Failed to start audio capture:', result.error);
+                    elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                    elements.sttStatusText.textContent = 'Capture Failed';
+                    showNotification('Failed to capture system audio. Grant audio permission.', 'error');
+                }
+            } catch (error) {
+                console.error('❌ System audio capture error:', error);
+                elements.btnSystemAudioCapture.textContent = '🔊 System Audio';
+                elements.sttStatusText.textContent = 'Error';
+                showNotification('Audio capture error: ' + error.message, 'error');
+            }
+        });
+        
+        // Listen for audio buffers from Core Audio Tap
+        window.electron.systemAudio.onAudioBuffer(async (audioBuffer) => {
+            try {
+                console.log('📦 Received audio buffer from Core Audio Tap:', audioBuffer.length, 'bytes');
+                
+                // Send to Whisper for transcription
+                const result = await window.overlayAPI.transcribeAudio(audioBuffer);
+                console.log('🎯 Whisper result:', result);
+                
+                if (result.success && result.text) {
+                    addMessage('user', '🔊 [System]: ' + result.text, 'speech');
+                    sendToGLM(result.text);
+                } else {
+                    console.warn('⚠️ Transcription issue:', result.error);
+                }
+            } catch (error) {
+                console.error('❌ Audio buffer processing error:', error);
+            }
+        });
+        
+        // BlackHole modal removed - Core Audio Tap handles everything
+        function showBlackHoleSetupModal() {
+            showNotification('✅ No setup required! System audio uses Core Audio Tap (macOS 14.2+)', 'success');
+        }
+        
+            
+            modal.innerHTML = `
+                <div style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+                            border-radius: 16px;
+                            padding: 32px;
+                            max-width: 600px;
+                            max-height: 80vh;
+                            overflow-y: auto;
+                            border: 1px solid rgba(255,255,255,0.1);
+                            box-shadow: 0 20px 60px rgba(0,0,0,0.5);">
+                    
+                    <h2 style="color: #fff; margin-top: 0;">📡 Capture System Audio</h2>
+                    <p style="color: #a0a0a0; margin-bottom: 24px;">
+                        <strong>/YouTube</strong><br>
+                        <span style="color: #888;">Transcribe meetings, YouTube, music</span>
+                    </p>
+                    
+                    <div style="background: rgba(40, 167, 69, 0.1); 
+                                border: 1px solid rgba(40, 167, 69, 0.3);
+                                padding: 16px; 
+                                border-radius: 8px; 
+                                margin-bottom: 20px;">
+                        <h3 style="color: #28a745; margin-top: 0;">✅ Best Solution: BlackHole (FREE)</h3>
+                        <p style="color: #ccc; margin: 12px 0;">
+                            <strong>BlackHole</strong> = 虚拟音频驱动<br>
+                            • NO screen recording permission needed<br>
+                            • Captures 100% system audio<br>
+                            • Works with Zoom, YouTube, Spotify, everything<br>
+                            • Used by OBS, professional streamers
+                        </p>
+                    </div>
+                    
+                    <h3 style="color: #fff; font-size: 18px;">Quick Setup (5 min):</h3>
+                    
+                    <ol style="color: #ccc; line-height: 2; padding-left: 24px;">
+                        <li>
+                            <strong>Download BlackHole</strong><br>
+                            <a href="https://existential.audio/blackhole/" target="_blank" 
+                               style="color: #4da6ff;">https://existential.audio/blackhole/</a><br>
+                            <span style="color: #888; font-size: 12px;">Download "BlackHole 2ch" (FREE)</span>
+                        </li>
+                        
+                        <li>
+                            <strong>Install the .pkg file</strong><br>
+                            <span style="color: #888; font-size: 12px;">Double-click downloaded file → Install → Restart Mac</span>
+                        </li>
+                        
+                        <li>
+                            <strong>Open Audio MIDI Setup</strong><br>
+                            <span style="color: #888; font-size: 12px;">Cmd+Space → Type "Audio MIDI Setup" → Enter</span>
+                        </li>
+                        
+                        <li>
+                            <strong>Create Multi-Output Device</strong><br>
+                            <span style="color: #888; font-size: 12px;">Click + → Create Multi-Output Device</span><br>
+                            <span style="color: #888; font-size: 12px;">✅ Check "Built-in Output" and "BlackHole 2ch"</span>
+                        </li>
+                        
+                        <li>
+                            <strong>Set as Default Output</strong><br>
+                            <span style="color: #888; font-size: 12px;">Right-click "Multi-Output Device" → Use This Device For Sound Output</span>
+                        </li>
+                        
+                        <li>
+                            <strong>Use Our App!</strong><br>
+                            <span style="color: #888; font-size: 12px;">Click "🎙 Mic" button → Select "BlackHole 2ch" as input</span>
+                        </li>
+                    </ol>
+                    
+                    <div style="background: rgba(255, 193, 7, 0.1);
+                                border: 1px solid rgba(255, 193, 7, 0.3);
+                                padding: 14px;
+                                border-radius: 8px;
+                                margin: 20px 0;">
+                        <p style="color: #ff9800; margin: 0;">
+                            <strong>🔍 For Fast American Speakers:</strong><br>
+                            <span style="color: #ccc;">BlackHole captures their voice clearly from meetings. Perfect for interviews!</span>
+                        </p>
+                    </div>
+                    
+                    <div style="margin-top: 24px; text-align: center;">
+                        <button onclick="this.closest('div').parentElement.remove()" 
+                                style="background: #007bff;
+                                       color: white;
+                                       border: none;
+                                       padding: 12px 24px;
+                                       border-radius: 8px;
+                                       cursor: pointer;
+                                       font-size: 16px;
+                                       font-weight: 600;">
+                            ✕ Close
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            // Close on background click
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+
+        elements.btnSend.addEventListener('click', () => {
+            const message = elements.messageInput.value.trim();
+            if (message) {
+                addMessage('user', message, 'text');
+                sendToGLM(message);
+                elements.messageInput.value = '';
+            }
+        });
+
+        elements.messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                elements.btnSend.click();
+            }
+        });
+
+        elements.btnClear.addEventListener('click', () => {
+            elements.chatMessages.innerHTML = '';
+            state.conversationHistory = [];
+            console.log('🧹 Chat cleared');
+        });
+
+        elements.btnClose.addEventListener('click', () => {
+            window.close();
+        });
+
+        // Update Profile button - return to onboarding
+        elements.btnUpdateProfile.addEventListener('click', async () => {
+            const confirm = window.confirm('This will allow you to update your resume and job description. Continue?');
+            if (confirm) {
+                // Clear current onboarding status to show the form again
+                await window.overlayAPI.clearProfile();
+                window.location.href = 'onboarding.html';
+            }
+        });
+
+        // Settings button - future settings page
+        elements.btnSettings.addEventListener('click', async () => {
+            window.alert('Settings page coming soon! Use ⚙️ button to update your profile.');
+        });
+
+        elements.messageToggle.addEventListener('click', toggleMessages);
+
+        // Language selector event listeners
+        elements.languageSelector.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleLanguageDropdown();
+        });
+
+        elements.languageOptions.forEach(option => {
+            option.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const lang = option.dataset.lang;
+                const flag = option.dataset.flag;
+                selectLanguage(lang, flag);
+            });
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', () => {
+            elements.languageSelector.classList.remove('active');
+        });
+
+
+        // Screenshot OCR button
+        elements.btnScreenshot.addEventListener('click', async () => {
+            console.log('📸 Button clicked - Starting OCR...');
+            elements.btnScreenshot.textContent = '⏳';
+            
+            try {
+                const result = await window.overlayAPI.captureScreenshotOCR();
+                elements.btnScreenshot.textContent = '📸';
+                
+                console.log('📋 OCR Result:', result);
+
+                if (result.success && result.text) {
+                    console.log('✅ Text extracted:', result.text.substring(0, 200));
+                    
+                    // Show extracted text in chat
+                    addMessage('user', `[Screen Content]: ${result.text}`, 'screenshot');
+                    
+                    // Send to GLM
+                    const glmMessage = `Yaha screen se extract hua text hai, isse samjho:\n\n${result.text}`;
+                    console.log('📤 Sending to GLM:', glmMessage.substring(0, 100));
+                    
+                    sendToGLM(glmMessage);
+                } else {
+                    // Show helpful error message
+                    let errorMsg = result.error || 'Unknown error';
+                    console.error('❌ OCR Error:', errorMsg);
+                    
+                    // Check if it's a Tesseract installation issue
+                    if (errorMsg.includes('Tesseract') || errorMsg.includes('tesseract')) {
+                        errorMsg = 'Tesseract OCR not installed.\n\nQuick fix:\nRun in terminal: bash INSTALL_TESSERACT.sh\n\nOr see: TESSERACT_FIX_NOW.md';
+                    } else if (errorMsg.includes('No text detected')) {
+                        // Helpful message for no text detected
+                        errorMsg = 'No readable text found on screen.\n\nTips:\n• Open a document, browser, or app with text\n• Use light mode (white background)\n• Ensure text is clear and readable\n• Try with larger font size';
+                    }
+                    
+                    showError('📷 ' + errorMsg);
+                }
+            } catch (error) {
+                console.error('❌ Button handler error:', error);
+                elements.btnScreenshot.textContent = '📸';
+                showError('📷 Failed to capture screenshot: ' + error.message);
+            }
+        });
+
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                window.close();
+            }
+        });
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            console.log('🤖 Initializing Cheeni STT + GLM (NO TTS)...');
+            await initializeSpeech();
+            initializeAutoResize();
+            
+            // Send default greeting to start the conversation
+            elements.glmStatusText.textContent = 'Initializing...';
+            const greetingMessage = 'Hi there Introduce yourself';
+            
+            sendToGLM(greetingMessage)
+                .then(() => {
+                    console.log('✅ GLM-5 connected and greeting sent');
+                    elements.glmStatusText.textContent = 'Ready';
+                })
+                .catch(err => {
+                    console.error('GLM initialization failed:', err);
+                    elements.glmStatusText.textContent = 'Error';
+                });
+        });
+
+        /**
+         * AUTO-RESIZE FUNCTIONALITY
+         * DISABLED: Window size is now fixed
+         */
+        
+        let resizeTimeout = null;
+        let lastWidth = 0;
+        
+        /**
+         * Initialize auto-resize monitoring
+         * DISABLED: No longer monitoring or resizing window
+         */
+        function initializeAutoResize() {
+            // DISABLED: Auto-resize removed - window size is fixed
+            console.log('✅ Auto-resize DISABLED - keeping fixed window size');
+        }
+        
+        /**
+         * Schedule resize (debounced)
+         * DISABLED: No longer scheduling resize
+         */
+        function scheduleResize() {
+            // DISABLED: Auto-resize removed
+        }
+        
+        /**
+         * Calculate content width and resize window (X-axis only)
+         * DISABLED: No longer resizing window
+         */
+        async function calculateAndResize() {
+            // DISABLED: Auto-resize removed - window size is fixed
+        }
+    </script>
+</body>
+</html>

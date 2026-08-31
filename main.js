@@ -4,7 +4,7 @@
  * Each screen gets its own independent overlay window with GLM-5 chat integration
  */
 
-const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -13,11 +13,12 @@ const axios = require('axios');
 const { spawn } = require('child_process');
 const { chatWithGLM, testConnection } = require('./chat-service');
 const { captureDisplay, captureAllDisplays } = require('./src/services/screenshotService');
+const { registerSystemAudioIPC, getSystemAudioCapture } = require('./system-audio-capture');
 
 // Load environment variables from .env file
-// In production, ASAR path is different, so we need to handle both cases
+// In production, .env is in resources folder (outside ASAR)
 const envPath = app.isPackaged 
-  ? path.join(process.resourcesPath, 'app.asar', '.env')
+  ? path.join(process.resourcesPath, '.env')
   : path.join(__dirname, '.env');
 
 console.log('📁 Loading .env from:', envPath);
@@ -48,10 +49,92 @@ try {
 }
 
 // Window size constraints for auto-resize
-const MIN_WIDTH = 380;
-const MIN_HEIGHT = 420;
+const MIN_WIDTH = 500;
+const MIN_HEIGHT = 56;
 const MAX_WIDTH = 520;
 const MAX_HEIGHT = 800;
+
+const MEETING_SHORTCUTS = {
+  'CommandOrControl+S': 'screenshot',
+  'CommandOrControl+Shift+M': 'microphone',
+  'CommandOrControl+Shift+A': 'system-audio',
+  'CommandOrControl+Left': 'move-left',
+  'CommandOrControl+Right': 'move-right',
+  'CommandOrControl+Up': 'opacity-up',
+  'CommandOrControl+Down': 'opacity-down',
+  'CommandOrControl+-': 'compact',
+  'CommandOrControl+=': 'expand'
+};
+
+let whisperWorker = null;
+let whisperWorkerOutput = '';
+let whisperRequestId = 0;
+const whisperRequests = new Map();
+
+function getPythonExecutable() {
+  const candidates = [
+    '/usr/bin/python3',
+    path.join(__dirname, '.venv', 'bin', 'python3')
+  ];
+  return candidates.find(candidate => fs.existsSync(candidate));
+}
+
+function getWhisperWorker() {
+  if (whisperWorker && !whisperWorker.killed) return whisperWorker;
+
+  const pythonExecutable = getPythonExecutable();
+  if (!pythonExecutable) throw new Error('Python 3 was not found for Whisper transcription.');
+
+  const scriptPath = __dirname.includes('.asar')
+    ? __dirname.replace('.asar', '.asar.unpacked') + '/scripts/transcribe_worker.py'
+    : path.join(__dirname, 'scripts', 'transcribe_worker.py');
+
+  whisperWorker = spawn(pythonExecutable, [scriptPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+  whisperWorker.stdout.on('data', (data) => {
+    whisperWorkerOutput += data.toString();
+    const lines = whisperWorkerOutput.split('\n');
+    whisperWorkerOutput = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        const result = JSON.parse(line);
+        if (result.status === 'ready') {
+          console.log('✅ Whisper worker ready');
+          continue;
+        }
+        const request = whisperRequests.get(result.id);
+        if (request) {
+          whisperRequests.delete(result.id);
+          request.resolve(result);
+        }
+      } catch (error) {
+        console.error('❌ Invalid Whisper worker response:', line);
+      }
+    }
+  });
+  whisperWorker.stderr.on('data', data => console.error('Whisper:', data.toString().trim()));
+  whisperWorker.on('error', (error) => {
+    console.error('❌ Whisper worker error:', error.message);
+    for (const request of whisperRequests.values()) request.reject(error);
+    whisperRequests.clear();
+  });
+  whisperWorker.on('exit', (code) => {
+    whisperWorker = null;
+    const error = new Error(`Whisper worker exited (code ${code})`);
+    for (const request of whisperRequests.values()) request.reject(error);
+    whisperRequests.clear();
+  });
+  return whisperWorker;
+}
+
+function transcribeWithWorker(tempFile, format, language) {
+  return new Promise((resolve, reject) => {
+    const worker = getWhisperWorker();
+    const id = ++whisperRequestId;
+    whisperRequests.set(id, { resolve, reject });
+    worker.stdin.write(`${JSON.stringify({ id, path: tempFile, format, language })}\n`);
+  });
+}
 
 /**
  * CRITICAL: Hide from Dock to make overlay visible on fullscreen Spaces
@@ -64,6 +147,33 @@ if (process.platform === 'darwin') {
 // Store all overlay windows (one per display)
 const overlayWindows = new Map(); // Map<displayId, BrowserWindow>
 const focusIntervals = new Map(); // Map<displayId, intervalId>
+let systemAudioStopPromise = null;
+
+function stopActiveSystemAudio(reason) {
+  if (systemAudioStopPromise) return systemAudioStopPromise;
+
+  console.log(`🛑 System audio cleanup: ${reason}`);
+  systemAudioStopPromise = Promise.resolve(getSystemAudioCapture().stopCapture())
+    .catch((error) => {
+      console.error('❌ System audio cleanup failed:', error);
+      return { success: false, error: error.message };
+    })
+    .finally(() => {
+      systemAudioStopPromise = null;
+    });
+
+  return systemAudioStopPromise;
+}
+
+const CAPTURE_PROTECTION_SUPPORTED = process.platform === 'darwin' || process.platform === 'win32';
+
+function enforcePrivacyProtection(win) {
+  if (win.isDestroyed()) return;
+
+  // Electron maps this to NSWindowSharingNone on macOS and
+  // WDA_EXCLUDEFROMCAPTURE on Windows.
+  win.setContentProtection(true);
+}
 
 /**
  * Creates an overlay window for a specific display
@@ -115,13 +225,7 @@ function createOverlayWindow(display) {
    * Ensures Cheeni stays above normal applications (browsers, Zoom, Meet, VS Code, etc.)
    */
   win.setAlwaysOnTop(true, 'screen-saver');
-
-  /**
-   * CRITICAL: Enable Content Protection
-   * Prevents window from being captured in screen sharing, screenshots, and recordings
-   * Window will appear black/hidden in Zoom, Google Meet, OBS, etc.
-   */
-  win.setContentProtection(true);
+  enforcePrivacyProtection(win);
 
   /**
    * macOS: EXTREME always-on-top for full-screen apps
@@ -130,13 +234,16 @@ function createOverlayWindow(display) {
     // Set always-on-top with highest level
     win.setAlwaysOnTop(true, 'screen-saver');
     
-    // Make visible on all workspaces including full-screen apps
+    // Make visible on all workspaces including full-screen apps.
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setHiddenInMissionControl(true);
+    win.excludedFromShownWindowsMenu = true;
     win.setMinimizable(false);
     win.setFullScreenable(false);
     
     // Force window to top on ready
     win.once('ready-to-show', () => {
+      enforcePrivacyProtection(win);
       win.setAlwaysOnTop(true, 'screen-saver', 1);
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       win.show();
@@ -147,14 +254,22 @@ function createOverlayWindow(display) {
 
   /**
    * Load the appropriate UI based on user configuration
-   * Check for onboarding or load main chat interface
+   * Check for onboarding OR resume upload
    */
   checkOnboardingStatus().then(onboarded => {
-    if (onboarded) {
-      // Load main chat UI
+    // CHECK: Resume exists?
+    const profilePath = path.join(app.getPath('userData'), 'profile.json');
+    const hasResume = fs.existsSync(profilePath);
+    
+    console.log('📊 Onboarding status:', onboarded);
+    console.log('📄 Resume uploaded:', hasResume);
+    
+    if (onboarded && hasResume) {
+      // Load main chat UI ONLY if resume exists
       win.loadFile(path.join(__dirname, 'public', 'index-stt-only.html'));
     } else {
-      // Load onboarding UI
+      // Load UNIFIED SINGLE-WINDOW ONBOARDING FLOW
+      // Permissions → Resume → Language → Job Description → Chat
       win.loadFile(path.join(__dirname, 'public', 'onboarding.html'));
     }
   });
@@ -179,6 +294,7 @@ function createOverlayWindow(display) {
    */
   win.on('show', () => {
     if (win.isDestroyed()) return;
+    enforcePrivacyProtection(win);
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     
     if (process.platform === 'darwin') {
@@ -209,7 +325,11 @@ function createOverlayWindow(display) {
   /**
    * Development mode: Open DevTools for debugging
    */
-  win.webContents.openDevTools({ mode: 'detach' });
+  // Detached DevTools are a separate, unprotected window and can expose notes.
+  // They must be explicitly enabled for local debugging only.
+  if (!app.isPackaged && process.env.CHEENI_OPEN_DEVTOOLS === '1') {
+    win.webContents.openDevTools({ mode: 'detach' });
+  }
 
   /**
    * Cleanup when window is closed
@@ -217,6 +337,7 @@ function createOverlayWindow(display) {
   win.on('closed', () => {
     clearInterval(focusInterval);
     overlayWindows.delete(id);
+    void stopActiveSystemAudio('overlay window closed');
   });
 
   /**
@@ -238,6 +359,77 @@ ipcMain.handle('auto-resize', (event, { width, height }) => {
   console.log('Auto-resize disabled - keeping fixed window size');
   return { success: true, disabled: true };
 });
+
+ipcMain.handle('set-window-mode', (event, mode) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed() || !['compact', 'expand'].includes(mode)) {
+    return { success: false, error: 'Invalid window mode' };
+  }
+
+  const target = mode === 'compact'
+    ? { width: MIN_WIDTH, height: MIN_HEIGHT }
+    : { width: MAX_WIDTH, height: MAX_HEIGHT };
+  const current = win.getBounds();
+  const { workArea } = screen.getDisplayMatching(current);
+  const width = Math.min(target.width, workArea.width);
+  const height = Math.min(target.height, workArea.height);
+  const rightEdge = current.x + current.width;
+
+  win.setBounds({
+    x: Math.max(workArea.x, Math.min(rightEdge - width, workArea.x + workArea.width - width)),
+    y: Math.max(workArea.y, Math.min(current.y, workArea.y + workArea.height - height)),
+    width,
+    height
+  }, true);
+
+  return { success: true, mode, width, height };
+});
+
+ipcMain.handle('set-window-side', (event, side) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed() || !['left', 'right'].includes(side)) {
+    return { success: false, error: 'Invalid window side' };
+  }
+
+  const current = win.getBounds();
+  const { workArea } = screen.getDisplayMatching(current);
+  const x = side === 'left'
+    ? workArea.x
+    : workArea.x + workArea.width - current.width;
+  const y = Math.max(workArea.y, Math.min(current.y, workArea.y + workArea.height - current.height));
+
+  win.setPosition(x, y, true);
+  return { success: true, side, x, y };
+});
+
+ipcMain.handle('set-window-opacity', (event, opacity) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const normalizedOpacity = Math.max(0.2, Math.min(1, Number(opacity)));
+  if (!win || win.isDestroyed() || !Number.isFinite(normalizedOpacity)) {
+    return { success: false, error: 'Invalid window opacity' };
+  }
+
+  win.setOpacity(normalizedOpacity);
+  return { success: true, opacity: normalizedOpacity };
+});
+
+function registerMeetingShortcuts() {
+  Object.entries(MEETING_SHORTCUTS).forEach(([accelerator, action]) => {
+    const registered = globalShortcut.register(accelerator, () => {
+      const focusedWindow = BrowserWindow.getFocusedWindow();
+      const targetWindow = focusedWindow && [...overlayWindows.values()].includes(focusedWindow)
+        ? focusedWindow
+        : [...overlayWindows.values()].find(win => !win.isDestroyed());
+      targetWindow?.webContents.send('shortcut-action', action);
+    });
+
+    if (registered) {
+      console.log(`⌨️ Registered ${accelerator} → ${action}`);
+    } else {
+      console.error(`❌ Could not register shortcut: ${accelerator}`);
+    }
+  });
+}
 
 /**
  * Create overlay windows for all currently connected displays
@@ -364,6 +556,20 @@ function setupDisplayEventHandlers() {
  * IPC Handlers for communication with renderer
  */
 function setupIPCHandlers() {
+  // Register system audio capture IPC handlers
+  registerSystemAudioIPC();
+
+  ipcMain.handle('get-privacy-status', () => ({
+    requested: true,
+    supported: CAPTURE_PROTECTION_SUPPORTED,
+    platform: process.platform,
+    mode: process.platform === 'darwin' ? 'best-effort' :
+      CAPTURE_PROTECTION_SUPPORTED ? 'native' : 'unsupported',
+    warning: process.platform === 'darwin'
+      ? 'Some ScreenCaptureKit-based apps can capture protected windows. Test the meeting app and share a specific window instead of the entire display.'
+      : null
+  }));
+  
   // Get all displays information
   ipcMain.handle('get-displays', () => {
     return screen.getAllDisplays();
@@ -381,17 +587,157 @@ function setupIPCHandlers() {
   });
   
   // Close all overlay windows
-  ipcMain.handle('close-all', () => {
+  ipcMain.handle('close-window', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    await stopActiveSystemAudio('close button clicked');
+    if (win && !win.isDestroyed()) win.close();
+    return { success: true };
+  });
+
+  ipcMain.handle('close-all', async () => {
+    await stopActiveSystemAudio('close all requested');
     closeAllOverlayWindows();
+    return { success: true };
+  });
+
+  /**
+   * Permission Handlers
+   * Manage macOS permissions for microphone, screen, and system audio
+   */
+  
+  // Get macOS version
+  ipcMain.handle('get-macos-version', async () => {
+    const version = process.getSystemVersion();
+    console.log('macOS version:', version);
+    return version;
+  });
+  
+  // Request microphone permission
+  ipcMain.handle('request-microphone-permission', async () => {
+    try {
+      const status = systemPreferences.getMediaAccessStatus('microphone');
+      console.log('Microphone status:', status);
+      
+      if (status === 'granted') {
+        return { granted: true };
+      }
+      
+      // Request permission
+      const result = await systemPreferences.askForMediaAccess('microphone');
+      return { granted: result };
+    } catch (error) {
+      console.error('Microphone permission error:', error);
+      return { granted: false, error: error.message };
+    }
+  });
+  
+  // Check microphone permission
+  ipcMain.handle('check-microphone-permission', async () => {
+    const status = systemPreferences.getMediaAccessStatus('microphone');
+    return { granted: status === 'granted' };
+  });
+  
+  // Check screen recording permission
+  ipcMain.handle('check-screen-permission', async () => {
+    let status = systemPreferences.getMediaAccessStatus('screen');
+
+    if (status !== 'granted') {
+      try {
+        await desktopCapturer.getSources({
+          types: ['screen'],
+          thumbnailSize: { width: 1, height: 1 }
+        });
+      } catch (error) {
+        console.log('Screen Recording permission request:', error.message);
+      }
+
+      status = systemPreferences.getMediaAccessStatus('screen');
+      if (status !== 'granted') {
+        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+      }
+    }
+
+    return { granted: status === 'granted', status };
+  });
+  
+  // Request system audio permission (Core Audio Tap)
+  ipcMain.handle('request-system-audio-permission', async () => {
+    try {
+      // Check macOS version first
+      const version = process.getSystemVersion();
+      const [major, minor] = version.split('.').map(Number);
+      
+      if (major < 14 || (major === 14 && minor < 4)) {
+        return { 
+          granted: false, 
+          error: 'System audio capture requires macOS 14.4 or later' 
+        };
+      }
+      
+      // Initialize system audio capture
+      const { getSystemAudioCapture } = require('./system-audio-capture');
+      const audioCapture = getSystemAudioCapture();
+      
+      // Check if system audio capture is available
+      const available = audioCapture.isAvailable();
+      if (!available) {
+        return { 
+          granted: false, 
+          error: 'Core Audio Tap not available. Ensure macOS 14.4+ and Swift installed.' 
+        };
+      }
+      
+      // System audio doesn't need explicit permission request
+      // Core Audio Tap will trigger system dialog when first used
+      return { granted: true };
+    } catch (error) {
+      console.error('System audio permission error:', error);
+      return { granted: false, error: error.message };
+    }
+  });
+  
+  // Check all permissions at once
+  ipcMain.handle('check-all-permissions', async () => {
+    const micStatus = systemPreferences.getMediaAccessStatus('microphone');
+    const screenStatus = systemPreferences.getMediaAccessStatus('screen');
+    
+    const version = process.getSystemVersion();
+    const [major, minor] = version.split('.').map(Number);
+    const systemAudioSupported = major > 14 || (major === 14 && minor >= 4);
+    
+    return {
+      microphone: micStatus === 'granted',
+      screen: screenStatus === 'granted',
+      systemAudio: systemAudioSupported, // Can be checked when actually used
+      macosVersion: version,
+      systemAudioSupported
+    };
+  });
+  
+  // Open System Settings for screen recording permission
+  ipcMain.on('open-system-settings', () => {
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
   });
 
   /**
    * GLM-5 Chat Handler
    * Sends user message to GLM-5 and returns AI response
+   * BLOCKS if no resume uploaded
    */
   ipcMain.handle('glm-chat', async (event, data) => {
     try {
       const { message, conversationHistory, language } = data;
+      
+      // CHECK: Resume uploaded?
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      if (!fs.existsSync(profilePath)) {
+        console.error('❌ BLOCKED: No resume uploaded');
+        return { 
+          success: false, 
+          error: 'NO_RESUME',
+          message: 'Please upload your resume first to provide context for interview practice.'
+        };
+      }
       
       console.log('📋 GLM Chat Handler:');
       console.log('   User message:', message.substring(0, 100));
@@ -520,6 +866,69 @@ function setupIPCHandlers() {
       return { success: true };
     } catch (error) {
       console.error('Error completing onboarding:', error.message);
+      return { success: false, error: error.message };
+    }
+  });
+  
+  /**
+   * Upload Resume Handler
+   * Extracts resume content and saves to profile.json
+   */
+  ipcMain.handle('upload-resume', async (event, uint8Array, filename) => {
+    try {
+      console.log('📄 Processing resume:', filename);
+      
+      // Convert Uint8Array to Buffer
+      const buffer = Buffer.from(uint8Array);
+      
+      // Create temporary file
+      const tempDir = app.getPath('temp');
+      const tempFilePath = path.join(tempDir, `resume-${Date.now()}-${filename}`);
+      fs.writeFileSync(tempFilePath, buffer);
+      
+      // Create form data
+      const FormData = require('form-data');
+      const form = new FormData();
+      form.append('resume', fs.createReadStream(tempFilePath), {
+        filename: filename,
+        contentType: 'application/pdf'
+      });
+      
+      // Call WORKING API
+      const response = await axios.post('https://smarty-ai-ten.vercel.app/api/resumeextract', form, {
+        headers: {
+          ...form.getHeaders(),
+          'Accept': 'application/json'
+        },
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+        timeout: 30000
+      });
+      
+      // Clean up temporary file
+      fs.unlinkSync(tempFilePath);
+      
+      if (response.data && response.data.success !== false) {
+        // Save to profile.json
+        const profilePath = path.join(app.getPath('userData'), 'profile.json');
+        const profileData = {
+          uploadedAt: new Date().toISOString(),
+          filename: filename,
+          resumeText: response.data.text || response.data.resumeText || '',
+          name: response.data.name || response.data.profile?.name || '',
+          profile: response.data.profile || response.data.data || {}
+        };
+        
+        fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
+        console.log('✅ Resume saved to:', profilePath);
+        console.log('📝 Extracted name:', profileData.name);
+        
+        return { success: true, name: profileData.name };
+      } else {
+        throw new Error(response.data?.error || 'Extraction failed');
+      }
+    } catch (error) {
+      console.error('❌ Resume upload error:', error.message);
       return { success: false, error: error.message };
     }
   });
@@ -788,7 +1197,12 @@ except Exception as e:
    */
   ipcMain.handle('extract-resume-buffer', async (event, fileData) => {
     try {
-      console.log('📄 Extracting resume:', fileData.name);
+      console.log('📄 Extracting resume:', fileData?.name);
+      
+      // Validate fileData
+      if (!fileData || !fileData.buffer) {
+        throw new Error('Invalid file data received');
+      }
       
       // Convert base64 buffer back to buffer
       const buffer = Buffer.from(fileData.buffer, 'base64');
@@ -901,38 +1315,42 @@ except Exception as e:
   /**
    * Transcribe Audio Handler (Whisper)
    * Uses faster-whisper for offline STT
+   * Supports both webm (from MediaRecorder) and raw PCM (from ScreenCaptureKit)
    */
-  ipcMain.handle('transcribe-audio', (event, audioBuffer) => {
+  ipcMain.handle('transcribe-audio', (event, audioBuffer, language = 'en') => {
     return new Promise((resolve) => {
-      const tempPath = path.join(os.tmpdir(), `recording-${Date.now()}.webm`);
-      fs.writeFileSync(tempPath, Buffer.from(audioBuffer));
-
-      const scriptPath = path.join(__dirname, 'scripts', 'transcribe.py');
-      // Use full path for GUI app (no PATH inheritance)
-      const pythonProcess = spawn('/usr/bin/python3', [scriptPath, tempPath]);
-
-      let output = '';
-      let errorOutput = '';
-
-      pythonProcess.stdout.on('data', (data) => { output += data.toString(); });
-      pythonProcess.stderr.on('data', (data) => { errorOutput += data.toString(); });
-
-      pythonProcess.on('close', (code) => {
-        fs.unlink(tempPath, () => {}); // cleanup temp file
-        if (code !== 0) {
-          console.error('❌ Transcription failed:', errorOutput);
-          resolve({ success: false, error: errorOutput || 'Transcription failed' });
-          return;
-        }
-        try {
-          const result = JSON.parse(output);
+      const buffer = Buffer.from(audioBuffer);
+      const tempPath = path.join(os.tmpdir(), `recording-${Date.now()}`);
+      
+      // Detect audio format
+      let tempFile;
+      
+      // Check for webm magic number (^(4A) 1A 45 DF A3)
+      const isWebm = buffer.length > 4 && 
+                      buffer[0] === 0x1A && 
+                      buffer[1] === 0x45 && 
+                      buffer[2] === 0xDF && 
+                      buffer[3] === 0xA3;
+      
+      if (isWebm) {
+        tempFile = `${tempPath}.webm`;
+        console.log('🎵 Transcribing WebM audio with warmed Whisper worker');
+      } else {
+        tempFile = `${tempPath}.raw`;
+        console.log('🎵 Transcribing raw system audio with warmed Whisper worker');
+      }
+      
+      fs.writeFileSync(tempFile, buffer);
+      transcribeWithWorker(tempFile, isWebm ? 'webm' : 'raw', language)
+        .then((result) => {
           console.log('✅ Whisper transcribed:', result.text?.substring(0, 100));
           resolve(result);
-        } catch (e) {
-          console.error('❌ Failed to parse transcription:', output);
-          resolve({ success: false, error: 'Failed to parse transcription output' });
-        }
-      });
+        })
+        .catch((error) => {
+          console.error('❌ Transcription failed:', error.message);
+          resolve({ success: false, error: error.message });
+        })
+        .finally(() => fs.unlink(tempFile, () => {}));
     });
   });
 
@@ -964,32 +1382,6 @@ except Exception as e:
       console.error('❌ [Main] Error stack:', error.stack);
       return { error: error.message || String(error) };
     }
-  });
-
-  /**
-   * Check Screen Recording permission status
-   */
-  ipcMain.handle('check-screen-permission', async () => {
-    if (process.platform !== 'darwin') {
-      return { granted: true };
-    }
-    
-    const status = systemPreferences.getMediaAccessStatus('screen');
-    console.log('🔍 Screen Recording permission status:', status);
-    console.log('✅ Permission granted:', status === 'granted');
-    
-    return { 
-      granted: status === 'granted',
-      status: status 
-    };
-  });
-
-  /**
-   * Open System Preferences > Screen Recording
-   */
-  ipcMain.handle('open-screen-permission-settings', async () => {
-    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
-    return { success: true };
   });
 }
 
@@ -1036,6 +1428,13 @@ async function ensureScreenRecordingPermission() {
 
 // Create windows when Electron is ready
 app.whenReady().then(async () => {
+  // Load Whisper in parallel with startup checks so the first transcription is fast.
+  try {
+    getWhisperWorker();
+  } catch (error) {
+    console.error('❌ Could not warm Whisper:', error.message);
+  }
+
   // Test GLM-5 connection on startup
   console.log('\\n========================================');
   console.log('🤖 Testing GLM-5 Connection...');
@@ -1064,11 +1463,15 @@ app.whenReady().then(async () => {
   // Setup display event handlers first
   setupDisplayEventHandlers();
   
-  // Setup IPC handlers
-  setupIPCHandlers();
-  
+  // Setup IPC handlers (only once - check if already setup)
+  if (!app.ipcHandlersSetup) {
+    setupIPCHandlers();
+    app.ipcHandlersSetup = true;
+  }
+
   // Create overlay windows for all existing displays
   createOverlaysForAllDisplays();
+  registerMeetingShortcuts();
 
   // macOS: Recreate windows when dock icon is clicked
   app.on('activate', () => {
@@ -1080,6 +1483,8 @@ app.whenReady().then(async () => {
 
 // Quit when all windows are closed (except on macOS)
 app.on('window-all-closed', () => {
+  void stopActiveSystemAudio('all windows closed');
+
   // On macOS, keep app running even when all windows are closed
   if (process.platform !== 'darwin') {
     app.quit();
@@ -1087,8 +1492,18 @@ app.on('window-all-closed', () => {
 });
 
 // Clean up before quitting
-app.on('before-quit', () => {
-  closeAllOverlayWindows();
+let quitAfterAudioCleanup = false;
+app.on('before-quit', (event) => {
+  if (quitAfterAudioCleanup) return;
+
+  event.preventDefault();
+  globalShortcut.unregisterAll();
+  stopActiveSystemAudio('application quitting').finally(() => {
+    if (whisperWorker) whisperWorker.kill();
+    quitAfterAudioCleanup = true;
+    closeAllOverlayWindows();
+    app.quit();
+  });
 });
 
 // Re-assert always-on-top when app loses focus — ALL platforms
