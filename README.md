@@ -1,420 +1,155 @@
-# 🤖 GLM-5 Chat Overlay
+# SmartyAI Desktop
 
-A production-ready Electron desktop application featuring **live AI chat with GLM-5** with one overlay window per display. Each screen gets its own independent, always-on-top chat window with screen-share exclusion and modern glassmorphism design.
+SmartyAI is a desktop conversation assistant built with Electron. It provides a multi-display overlay, contextual AI chat, screenshot OCR, microphone transcription, and capability-gated desktop actions.
 
-![Electron](https://img.shields.io/badge/Electron-33.2.0-47848F?logo=electron)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
-![AI](https://img.shields.io/badge/AI-GLM--5-blue)
-![Multi-Display](https://img.shields.io/badge/Mode-One_Window_Per_Screen-green)
-![License](https://img.shields.io/badge/License-MIT-blue)
+## Supported Platforms
 
----
+| Feature | macOS 13+ | Windows 10/11 x64 |
+| --- | --- | --- |
+| Overlay and AI chat | Supported | Supported |
+| Encrypted local profile and grants | Keychain via Electron `safeStorage` | DPAPI via Electron `safeStorage` |
+| Microphone transcription | Bundled offline Whisper | Not yet available |
+| Screenshot OCR | Bundled Apple Vision OCR | Not yet available |
+| System-audio capture | ScreenCaptureKit helper included | Not yet available |
+| Capability-gated desktop actions | Supported | Supported |
 
-## 📋 Table of Contents
+Linux is not a supported release target.
 
-- [Features](#-features)
-- [Prerequisites](#-prerequisites)
-- [Installation](#-installation)
-- [Running the App](#-running-the-app)
-- [How It Works](#-how-it-works)
-- [Building for Production](#-building-for-production)
-- [Platform-Specific Notes](#-platform-specific-notes)
-- [Testing Screen Share Protection](#-testing-screen-share-protection)
-- [Project Structure](#-project-structure)
-- [Customization](#-customization)
-- [Troubleshooting](#-troubleshooting)
-- [Contributing](#-contributing)
-- [License](#-license)
+## Security Model
 
----
+- Renderer processes use context isolation, sandboxing, and no Node.js integration.
+- IPC requests are accepted only from trusted local application pages and validated in the main process.
+- Profile data, job descriptions, and durable capability decisions are encrypted with the operating system credential store.
+- Desktop operations are queued behind explicit allow-once, allow-for-session, or always-allow decisions.
+- `.env` files are excluded from source control and packaged applications.
+- AI and model requests are made only after a user action; startup does not probe external services.
 
-## ✨ Features
+Do not place production provider secrets in a desktop build. Any credential bundled with Electron can ultimately be extracted. Production AI and resume-processing requests should use an authenticated backend proxy, with provider credentials stored only on that backend.
 
-### Core Features
-- ✅ **Live GLM-5 AI Chat** - Real-time conversations with GLM-5 AI via Bedrock Mantle API
-- ✅ **Chat UI** - Modern messaging interface with input box and message history
-- ✅ **One Window Per Display** - Each screen gets its own overlay window
-- ✅ **Floating Dark Overlay Window** - Modern glassmorphism design with blur effect
-- ✅ **Always on Top** - Highest level (`screen-saver`) ensures window stays above all others
-- ✅ **Frameless Window** - Clean, borderless design without title bar
-- ✅ **Transparent Background** - Allows for modern glassmorphism effects
-- ✅ **Draggable Window** - Drag from header to move the window
-- ✅ **Close Button** - Top-right clean close button with hover effects
-- ✅ **Always On Top** - Stays above browsers, Zoom, Meet, Teams, VS Code, and desktop apps
-- ✅ **Hidden from Taskbar** - Window doesn't appear in taskbar (`skipTaskbar: true`)
-- ✅ **Resizable** - User can resize the window as needed
-- ✅ **Right-Side Positioning** - Window opens on the right side of each screen
+## Development Setup
 
-### AI Chat Features ⭐ NEW
-- 🤖 **Live GLM-5 Responses** - Real-time AI chat powered by Bedrock Mantle API
-- 🤖 **Conversation Context** - Maintains full conversation history for contextual responses
-- 🤖 **Typing Indicator** - Shows "GLM-5 is thinking..." while processing
-- 🤖 **Persistent Messages** - Chat history saved across app restarts
-- 🤖 **Message Bubbles** - Blue for sent, gray for received messages
-- 🤖 **Error Handling** - Graceful error messages with retry capability
+Requirements:
 
-### Multi-Display Support ⭐ 
-- 🖥️ **One Overlay Per Screen** - Automatically creates a window for each connected display
-- 🖥️ **Display Hot-Plug** - Automatically creates window when new display is connected
-- 🖥️ **Display Removal** - Automatically closes window when display is disconnected
-- 🖥️ **Independent Windows** - Each window is independent and draggable
-- 🖥️ **Consistent Positioning** - Each window appears in the same relative position (top-right)
-- 🖥️ **macOS Spaces Support** - Visible on all Desktops/Spaces/full-screen apps
-- 🖥️ **Display Metrics Handling** - Updates position when display resolution changes
+- Node.js 20 or newer
+- npm
+- macOS 13+ or Windows 10/11
 
-### Security Features
-- 🔒 **Context Isolation** - Secure renderer-main process communication
-- 🔒 **No Node Integration** - Renderer process has no direct Node.js access
-- 🔒 **Preload Script** - Safe API bridge between processes
-- 🔒 **Content Security Policy** - CSP headers for XSS protection
+Install and start:
 
-### UI/UX Features
-- 🎨 Modern glassmorphism design
-- 🎨 Smooth hover animations
-- 🎨 Platform detection badge (Windows/macOS/Linux)
-- 🎨 Display ID indicator
-- 🎨 Keyboard shortcut (ESC to close)
-- 🎨 Well-commented, beginner-friendly code
-
----
-
-## 🛠️ Prerequisites
-
-Before running this application, ensure you have the following installed:
-
-- **Node.js** (v16.0.0 or higher) - [Download Node.js](https://nodejs.org/)
-- **npm** (comes with Node.js) or **yarn**
-
-To check your Node.js version:
 ```bash
-node --version
-```
-
----
-
-## 📥 Installation
-
-1. **Clone or download the repository**
-   ```bash
-   cd invisible-overlay
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
----
-
-## 🚀 Running the App
-
-### Development Mode
-```bash
+npm ci
+cp .env.example .env
 npm start
 ```
-or
+
+Configure development service values in `.env`. Never commit that file.
+
+### Customer website
+
+The separate Next.js customer website lives in `frontend/`. It includes public product pages, platform support documentation, authentication, and an account dashboard bound to the Express API.
+
 ```bash
+cd frontend
+cp .env.example .env.local
+npm ci
 npm run dev
 ```
 
-**What happens:**
-- ✅ Tests GLM-5 API connection on startup
-- ✅ Electron scans all connected displays
-- ✅ Creates one overlay window for each screen
-- ✅ Each window appears in the top-right corner of its display
-- ✅ All windows stay on top of everything
+Set `NEXT_PUBLIC_API_BASE_URL` to the public Express service origin. See `frontend/README.md` for supported account operations and current session/payment limitations.
 
-**Expected Output:**
-```
-========================================
-🤖 Testing GLM-5 Connection...
-========================================
-✅ GLM-5 Connected Successfully!
-========================================
+Packaged chat can be configured from the in-app settings button with the proxy URL and an OIDC user access token. The token is encrypted by the operating system and is never returned to the renderer after it is saved. Managed deployments can instead provide `SMARTYAI_BACKEND_URL` and `SMARTYAI_BACKEND_TOKEN` as environment variables. The deployable service in `server/` exposes the expected `POST /v1/chat/completions` route, validates the token, and keeps the Bedrock provider key server-side. Direct Bedrock credentials are accepted only during unpackaged local development.
 
-Screen Recording permission status: granted
-✅ Screen Recording permission granted - overlay will work!
-Found 1 display(s)
-Created overlay window for display 1 at position (1020, 80)
-```
+## Bundled macOS Runtimes
 
-### Quick Test
-1. Run the app: `npm start`
-2. Type a message in the chat input box
-3. Press Enter or click "Send ↵"
-4. Wait for GLM-5 AI response (shows typing indicator)
-5. Response appears as gray message bubble
-6. Conversation maintains context across messages
+macOS packages include universal Intel and Apple Silicon native helpers:
 
----
+- Apple Vision provides screenshot OCR without Python or Tesseract.
+- `whisper.cpp` with the `ggml-tiny` model provides microphone and system-audio transcription without Python, PyAV, or a first-run model download.
+- ScreenCaptureKit provides system-audio PCM capture.
 
-## 🧠 How It Works
+Clean macOS builds require Xcode Command Line Tools and network access. The native build script downloads a temporary portable CMake when needed, compiles universal helpers, and downloads the fixed Whisper model before packaging.
 
-### GLM-5 Integration Flow
+## Permissions
 
-```
-User Message → Renderer Process
-                     ↓
-              Preload Script (IPC)
-                     ↓
-              Main Process (Node.js)
-                     ↓
-              Chat Service (Axios)
-                     ↓
-              Bedrock Mantle API
-                     ↓
-              GLM-5 Model Response
-```
+Permissions are requested from onboarding or when a related feature is used, never automatically at startup.
 
-### Architecture: One Window Per Display
+macOS users may need to grant:
 
-The app creates a separate BrowserWindow for each connected display:
+- Microphone for voice input
+- Screen Recording for screenshot context and ScreenCaptureKit system audio
 
-```
-Display 1 (Primary)     Display 2 (Secondary)     Display 3 (Third)
-┌──────────────────┐   ┌──────────────────┐   ┌──────────────────┐
-│  Overlay Window  │   │  Overlay Window  │   │  Overlay Window  │
-│  (Display ID: 1) │   │  (Display ID: 2) │   │  (Display ID: 3) │
-└──────────────────┘   └──────────────────┘   └──────────────────┘
-```
+After changing Screen Recording permission, restart SmartyAI. Windows manages microphone and screen access through system privacy settings.
 
-### Window Creation Flow
+## Validation
 
-1. **App Start**: `createOverlaysForAllDisplays()` is called
-2. **Display Scan**: Uses `screen.getAllDisplays()` to get all monitors
-3. **Window Creation**: For each display, creates a BrowserWindow
-4. **Positioning**: Places each window at top-right of its display
-5. **Event Listeners**: Sets up display add/remove handlers
+Run the release checks before packaging:
 
-### Key Technical Details
-
-1. **Screen Share Protection**
-   - `setContentProtection(true)` is used on Windows
-   - Prevents window content from being captured by screen sharing apps
-   - Works with: Zoom, Google Meet, Microsoft Teams, OBS (sometimes), etc.
-
-2. **Always on Top**
-   - Uses `setAlwaysOnTop(true, 'screen-saver')`
-   - Highest level ensures window stays above everything
-   - Re-applied after position changes
-
-3. **Frameless + Transparent**
-   - `frame: false` removes window borders
-   - `transparent: true` enables see-through background
-   - CSS `backdrop-filter: blur()` creates glassmorphism effect
-
-4. **Dragging**
-   - CSS `-webkit-app-region: drag` makes entire window draggable
-   - Buttons use `no-drag` to remain clickable
-
-5. **Multi-Display Management**
-   - `Map<displayId, BrowserWindow>` stores all windows
-   - Display events: `display-added`, `display-removed`, `display-metrics-changed`
-   - Each window is passed its display ID via `additionalArguments`
-
----
-
-## 🔨 Building for Production
-
-### Build for all platforms
 ```bash
-npm run build
+npm run test:release
 ```
 
-### Build for specific platform
-```bash
-# Windows
-npm run build:win
+The suite covers JavaScript parsing, OS-backed encrypted storage, capability queue behavior, macOS/Windows platform parity, and audio-provider selection.
 
-# macOS
+## Packaging
+
+Build macOS DMG and ZIP artifacts for Intel and Apple Silicon:
+
+```bash
 npm run build:mac
 ```
 
-Built files will be saved in the `dist/` directory.
+Unsigned builds are for local validation. For a public macOS release, install a `Developer ID Application` certificate, save notarization credentials in Keychain, and run the fail-closed release command:
 
----
-
-## 💻 Platform-Specific Notes
-
-### Windows ✅
-- **Excellent always-on-top support**
-- **Works over Zoom/Meet/Teams**
-- **Stays on top of all desktop apps**
-
-### macOS ✅ (Recommended)
-- **Excellent Spaces support**
-- Window visible across all Desktops and full-screen apps
-- **Screen Recording permission REQUIRED (macOS Sonoma+)**
-- **App hides from Dock** (accessory-style app)
-- **Works over fullscreen Zoom/Meet/Chrome**
-
-### Linux ✅
-- **Good always-on-top support**
-- GNOME/KDE support varies
-- Works with most window managers
-
----
-
-## 🧪 Testing Always-On-Top
-
-### Multi-Monitor Test
-1. Connect multiple monitors to your computer
-2. Run the app: `npm start`
-3. Verify overlay appears on each screen
-4. Check that each window stays on top independently
-5. Open fullscreen apps (Zoom, Meet) - overlay should remain visible
-6. Drag one window - others should not be affected
-
----
-
-## 📁 Project Structure
-
-```
-invisible-overlay/
-├── main.js              # Electron main process - manages multiple windows
-├── preload.js           # Secure bridge (main ↔ renderer)
-├── package.json         # Project dependencies & scripts
-├── README.md            # This file
-└── public/
-    └── index.html       # UI (HTML + CSS + JS)
-```
-
-### File Descriptions
-
-| File | Purpose |
-|------|---------|
-| `main.js` | Manages multiple BrowserWindows (one per display), handles display events |
-| `preload.js` | Exposes display ID and display info to renderer via contextBridge |
-| `public/index.html` | Contains UI, styling, and renderer process logic |
-| `package.json` | Dependencies, scripts, and build configuration |
-
----
-
-## 🎨 Customization
-
-### Change Window Size
-Edit `main.js`:
-```javascript
-const windowWidth = 420;   // Change width
-const windowHeight = 300;  // Change height
-```
-
-### Change Default Position
-Edit `main.js`:
-```javascript
-const paddingX = 30;  // Padding from right edge
-const paddingY = 80; // Padding from top edge
-```
-
-### Change Background Color/Opacity
-Edit `public/index.html` CSS:
-```css
-#container {
-  background: rgba(12, 12, 14, 0.92);
-  /* Change the RGBA values: */
-  /* Red: 12, Green: 12, Blue: 14, Alpha: 0.92 */
-}
-```
-
-### Enable DevTools (Debugging)
-Uncomment in `main.js`:
-```javascript
-win.webContents.openDevTools({ mode: 'detach' });
-```
-
----
-
-## 🔧 Troubleshooting
-
-### macOS: Overlay not appearing over fullscreen apps
-**REQUIRED STEPS:**
-1. Grant **Screen Recording permission** when prompted
-2. **Restart the app** after granting permission (macOS requirement)
-3. Verify: App icon should NOT appear in Dock
-4. Test: Open Zoom/Meet in fullscreen - overlay should be visible
-
-**Permission Check:**
 ```bash
-# Run app and check console output
-npm start
-# Should show: "Screen Recording permission status: granted"
+xcrun notarytool store-credentials smartyai-notary
+npm run release:mac
 ```
 
-**Manual Permission Grant:**
-- System Settings → Privacy & Security → Screen Recording
-- Find "Invisible Overlay" and enable it
-- **Restart the app**
+Set `APPLE_NOTARY_PROFILE` when using a profile name other than `smartyai-notary`. The release command validates credentials before building, verifies both signed app bundles, notarizes and staples each DMG, and runs Gatekeeper assessment.
 
-### Windows don't appear
-- Check if Electron is installed: `npm install`
-- Check console for errors: uncomment DevTools in `main.js`
-- Verify displays are connected: `screen.getAllDisplays()` should return an array
+Build Windows x64 NSIS and portable artifacts on a Windows x64 build runner:
 
-### Window not on top of browser windows
-- The window uses highest always-on-top level (`screen-saver`)
-- On macOS, ensure `setVisibleOnAllWorkspaces` is set
-- Browser windows may temporarily focus when clicked, but overlay will stay visible
-
-### Can't drag the window
-- Buttons use `no-drag` CSS property
-- Make sure you're clicking on the container, not on the close button
-
-### Screen share protection not working
-- Only fully supported on Windows
-- macOS and Linux have limited support
-- Some screen capture tools may still see the windows
-
-### Build errors
-- Run `npm install` to ensure all dependencies are installed
-- Check Node.js version: `node --version` (should be v16+)
-
-### Window disappears when monitor disconnects
-- This is expected behavior - the window for that monitor is automatically closed
-- Other windows on remaining monitors stay open
-
-### App keeps restarting after quitting (macOS)
-**Cause:** Registered as Launch Agent
-**Solution:**
 ```bash
-# Check for launch agent
-launchctl list | grep invisible
-
-# Remove it
-launchctl remove application.com.invisible-overlay.app.XXXXXX
-
-# Kill processes
-pkill -9 -f "Invisible Overlay"
+npm run build:win
 ```
 
-### macOS: Permission popup not appearing
-**Manual trigger:**
-- System Settings → Privacy & Security → Screen Recording
-- Click the + button
-- Navigate to Applications → Invisible Overlay
-- Add it and restart the app
+macOS artifacts use `SmartyAI-<version>-mac-<arch>.<ext>`. Windows artifacts use `SmartyAI-Setup-<version>-x64.exe` and `SmartyAI-Portable-<version>-x64.exe` so the installer and portable executable cannot overwrite one another.
 
----
+The `Build validation artifacts` GitHub Actions workflow runs automatically for version tags and can also be started manually from the Actions tab. It builds unsigned Windows x64 and macOS x64/arm64 artifacts on native runners and uploads them for installation testing.
 
-## 🤝 Contributing
+Cross-building the Windows payload on Apple Silicon is useful for content inspection, but the final NSIS build requires Intel-compatible Wine/Rosetta or, preferably, a clean Windows CI runner. Final artifacts must be installed and exercised on clean machines for each supported OS.
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+## Release Requirements
 
----
+The repository is package-ready, but a public production release still requires external release assets and infrastructure:
 
-## 📄 License
+- Apple Developer ID Application signing and notarization credentials
+- Windows Authenticode code-signing certificate
+- Branded `.icns` and `.ico` application icons
+- Authenticated backend proxy and rotation of any previously exposed provider credential
+- Third-party notices and final license review for the bundled Whisper engine and model
+- A Windows WASAPI loopback provider before claiming Windows system-audio support
+- Clean macOS Intel, macOS Apple Silicon, and Windows x64 installation tests
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+Unsigned builds and builds using Electron's default icon are for internal validation only.
 
----
+## Architecture
 
-## 📝 Additional Resources
+- `main.js`: application lifecycle, trusted IPC, permissions, capability registration, OCR and transcription orchestration
+- `preload.js`: constrained renderer API bridge
+- `chat-service.js`: AI request construction and encrypted profile context
+- `src/services/`: encrypted storage, capability manager, and screenshot services
+- `src/platform/`: common desktop-operation contract with macOS and Windows implementations
+- `src/audio/`: platform audio providers
+- `native-audio/`: macOS ScreenCaptureKit capture helper
+- `native-ocr/`: macOS Apple Vision OCR helper
+- `native-whisper/`: universal Whisper CLI and bundled model
+- `server/`: deployable OIDC-authenticated GLM provider proxy
+- `public/`: onboarding and overlay interfaces
 
-- [Electron Documentation](https://www.electronjs.org/docs)
-- [Electron Screen API](https://www.electronjs.org/docs/latest/api/screen)
-- [Electron BrowserWindow](https://www.electronjs.org/docs/latest/api/browser-window)
-- [Glassmorphism Design](https://uxdesign.cc/glassmorphism-in-user-interfaces-1f39bb1308c9)
+## Known Limitations
 
----
-
-**Built with ❤️ using Electron**
-# Cheeni.ai
+- Windows system-audio capture is intentionally reported as unavailable.
+- Windows OCR and transcription do not yet have native providers.
+- Screen-share exclusion behavior depends on the operating system and capture application and must not be described as guaranteed invisibility.
+- A local desktop build cannot keep third-party API credentials secret.

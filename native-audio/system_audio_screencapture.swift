@@ -34,7 +34,7 @@ class AudioOutputHandler: NSObject, SCStreamOutput {
         var floatData = [Float](repeating: 0, count: floatCount)
         
         // Copy Float32 samples
-        floatData.withUnsafeMutableBytes { bytes in
+        _ = floatData.withUnsafeMutableBytes { bytes in
             CMBlockBufferCopyDataBytes(blockBuffer, atOffset: 0, dataLength: dataSize, destination: bytes.baseAddress!)
         }
         
@@ -74,7 +74,7 @@ class AudioOutputHandler: NSObject, SCStreamOutput {
 class SystemAudioCapturer {
     private var stream: SCStream?
     private var outputHandler: AudioOutputHandler?
-    private let audioQueue = DispatchQueue(label: "com.cheeni.audio", qos: .userInteractive)
+    private let audioQueue = DispatchQueue(label: "co.in.hypervision.smartyai.audio", qos: .userInteractive)
     
     func start() async throws {
         fputs("🎧 Requesting Screen Recording permission...\n", stderr)
@@ -98,15 +98,15 @@ class SystemAudioCapturer {
         
         fputs("🎵 Found \(browserWindows.count) audio windows\n", stderr)
         
-        // Use display filter - excludes Cheeni window only
-        let cheeniWindow = content.windows.first { window in
-            window.owningApplication?.applicationName.contains("Cheeni") ?? false
+        // Use display filter and exclude the assistant's own window.
+        let smartyAIWindow = content.windows.first { window in
+            window.owningApplication?.applicationName.contains("SmartyAI") ?? false
         }
         
         var excluding: [SCWindow] = []
-        if let cheeni = cheeniWindow {
-            excluding.append(cheeni)
-            fputs("🚫 Excluding Cheeni window\n", stderr)
+        if let smartyAI = smartyAIWindow {
+            excluding.append(smartyAI)
+            fputs("🚫 Excluding SmartyAI window\n", stderr)
         }
         
         // CAPTURE ALL AUDIO FROM DISPLAY (works!)

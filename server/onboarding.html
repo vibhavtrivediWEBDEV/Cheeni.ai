@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+    <title>Setup Permissions - Meeting Assistant</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.95));
+            color: white;
+            overflow: hidden;
+        }
+        
+        .container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        
+        .wizard-card {
+            width: 100%;
+            max-width: 700px;
+            background: rgba(30, 41, 59, 0.9);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 48px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Step Progress Bar */
+        .step-progress {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 40px;
+            position: relative;
+        }
+        
+        .step-progress::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 0;
+        }
+        
+        .step-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .step-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .step-item.active .step-circle {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            border-color: #60a5fa;
+            box-shadow: 0 0 20px rgba(96, 165, 250, 0.5);
+        }
+        
+        .step-item.completed .step-circle {
+            background: linear-gradient(135deg, #34d399, #10b981);
+            border-color: #34d399;
+        }
+        
+        .step-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .step-item.active .step-label {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+        
+        .step-item.completed .step-label {
+            color: #34d399;
+        }
+        
+        /* Content Card */
+        .content-card {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        
+        .step-number {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+        
+        h1 {
+            font-size: 32px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.6;
+        }
+        
+        /* Permission Cards */
+        .permission-items {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 32px 0;
+        }
+        
+        .permission-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .permission-item.checking {
+            background: rgba(96, 165, 250, 0.1);
+            border-color: rgba(96, 165, 250, 0.3);
+        }
+        
+        .permission-item.granted {
+            background: rgba(52, 211, 153, 0.1);
+            border-color: rgba(52, 211, 153, 0.3);
+        }
+        
+        .permission-item.denied {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+        
+        .perm-icon {
+            font-size: 24px;
+        }
+        
+        .perm-info {
+            flex: 1;
+            text-align: left;
+        }
+        
+        .perm-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .perm-desc {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .perm-status {
+            font-size: 20px;
+        }
+
+        .perm-action {
+            padding: 8px 12px;
+            margin: 0;
+            font-size: 12px;
+        }
+
+        .permission-decision {
+            display: none;
+            padding: 16px;
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            border-radius: 12px;
+            background: rgba(96, 165, 250, 0.08);
+        }
+
+        .permission-decision.visible {
+            display: block;
+        }
+
+        .permission-decision .button-group {
+            margin-top: 12px;
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 14px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin: 0 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            color: white;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(96, 165, 250, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .button-group {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 32px;
+        }
+        
+        /* Error/Success Messages */
+        .message {
+            padding: 16px;
+            border-radius: 12px;
+            margin: 16px 0;
+            display: none;
+        }
+        
+        .message.visible {
+            display: block;
+        }
+        
+        .message.error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+        }
+        
+        .message.success {
+            background: rgba(52, 211, 153, 0.15);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #6ee7b7;
+        }
+
+        .shortcut-list {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px 20px;
+            margin: 24px 0;
+            text-align: left;
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 13px;
+        }
+
+        .shortcut-list kbd {
+            min-width: 58px;
+            padding: 4px 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-bottom-color: rgba(255, 255, 255, 0.35);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            font: 600 12px ui-monospace, monospace;
+            text-align: center;
+        }
+
+        @media (max-width: 600px), (max-height: 700px) {
+            body {
+                overflow-y: auto;
+            }
+
+            .container {
+                height: auto;
+                min-height: 100%;
+                justify-content: flex-start;
+                padding: 12px;
+            }
+
+            .wizard-card {
+                padding: 20px;
+                border-radius: 14px;
+            }
+
+            .step-progress {
+                margin-bottom: 20px;
+            }
+
+            .step-circle {
+                width: 30px;
+                height: 30px;
+                margin-bottom: 4px;
+                font-size: 13px;
+            }
+
+            .step-progress::before {
+                top: 15px;
+            }
+
+            .content-card {
+                margin-bottom: 16px;
+            }
+
+            h1 {
+                font-size: 25px;
+                margin-bottom: 6px;
+            }
+
+            .button-group {
+                margin-top: 16px;
+            }
+
+            .shortcut-list {
+                gap: 6px 12px;
+                margin: 14px 0;
+            }
+
+            body:has(#step-5.active) .step-progress {
+                display: none;
+            }
+
+            #step-5 .ready-icon {
+                font-size: 42px !important;
+                margin-bottom: 8px !important;
+            }
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Hidden Steps */
+        .step-content {
+            display: none;
+        }
+        
+        .step-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="wizard-card">
+            <!-- Step Progress -->
+            <div class="step-progress" id="step-progress">
+                <div class="step-item active" id="step-1-indicator">
+                    <div class="step-circle">1</div>
+                    <div class="step-label">Permissions</div>
+                </div>
+                <div class="step-item" id="step-2-indicator">
+                    <div class="step-circle">2</div>
+                    <div class="step-label">Resume</div>
+                </div>
+                <div class="step-item" id="step-3-indicator">
+                    <div class="step-circle">3</div>
+                    <div class="step-label">Job Info</div>
+                </div>
+                <div class="step-item" id="step-4-indicator">
+                    <div class="step-circle">4</div>
+                    <div class="step-label">Language</div>
+                </div>
+                <div class="step-item" id="step-5-indicator">
+                    <div class="step-circle">5</div>
+                    <div class="step-label">Ready</div>
+                </div>
+            </div>
+            
+            <!-- Step 1: Permissions -->
+            <div class="step-content active" id="step-1">
+                <div class="content-card">
+                    <div class="step-number">Step 1 of 5</div>
+                    <h1>Grant Permissions</h1>
+                    <p class="subtitle">Meeting Assistant needs these permissions to help you in interviews</p>
+                </div>
+                
+                <div class="permission-items">
+                    <div class="permission-item" id="perm-mic">
+                        <div class="perm-icon">🎤</div>
+                        <div class="perm-info">
+                            <div class="perm-title">Microphone Access</div>
+                            <div class="perm-desc">Capture your voice for AI suggestions</div>
+                        </div>
+                        <div class="perm-status" id="mic-status">⏳</div>
+                        <button class="btn btn-secondary perm-action" onclick="requestCapability('mic', 'microphone.capture')">Grant</button>
+                    </div>
+                    
+                    <div class="permission-item" id="perm-audio">
+                        <div class="perm-icon">🔊</div>
+                        <div class="perm-info">
+                            <div class="perm-title">System Audio</div>
+                            <div class="perm-desc" id="audio-description">Capture interviewer's voice from Zoom/Meet</div>
+                        </div>
+                        <div class="perm-status" id="audio-status">⏳</div>
+                        <button class="btn btn-secondary perm-action" id="audio-permission-button" onclick="requestCapability('audio', 'system.audio')">Grant</button>
+                    </div>
+                    
+                    <div class="permission-item" id="perm-screen">
+                        <div class="perm-icon">🖥️</div>
+                        <div class="perm-info">
+                            <div class="perm-title">Screen Recording</div>
+                            <div class="perm-desc">Read interview questions from screen</div>
+                        </div>
+                        <div class="perm-status" id="screen-status">⏳</div>
+                        <button class="btn btn-secondary perm-action" onclick="requestCapability('screen', 'screen.capture')">Grant</button>
+                    </div>
+                </div>
+
+                <div class="permission-decision" id="permission-decision" role="dialog" aria-live="polite">
+                    <strong id="permission-decision-title">Permission Required</strong>
+                    <div class="button-group">
+                        <button class="btn btn-secondary perm-action" onclick="resolveCapability('allow-once')">Allow Once</button>
+                        <button class="btn btn-primary perm-action" onclick="resolveCapability('always-allow')">Always Allow</button>
+                        <button class="btn btn-secondary perm-action" onclick="resolveCapability('deny')">Deny</button>
+                    </div>
+                </div>
+                
+                <div class="message error" id="error-message"></div>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" id="check-permissions-btn" onclick="continueAfterPermissions()" disabled>
+                        Continue
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Step 2: Resume Upload -->
+            <div class="step-content" id="step-2">
+                <div class="content-card">
+                    <div class="step-number">Step 2 of 5</div>
+                    <h1>Upload Resume</h1>
+                    <p class="subtitle">We'll extract your experience for better suggestions</p>
+                </div>
+                
+                <div style="border: 2px dashed rgba(255, 255, 255, 0.2); border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; margin: 24px 0; transition: all 0.3s ease;" id="upload-zone" onmouseover="this.style.borderColor='rgba(96, 165, 250, 0.5)'" onmouseout="this.style.borderColor='rgba(255, 255, 255, 0.2)'">
+                    <div style="font-size: 48px; margin-bottom: 16px;">📄</div>
+                    <div style="font-size: 16px; color: rgba(255, 255, 255, 0.8); margin-bottom: 8px;">Click to upload or drag & drop</div>
+                    <div style="font-size: 12px; color: rgba(255, 255, 255, 0.4);">PDF, DOC, DOCX (Max 5MB)</div>
+                    <input type="file" id="resume-input" accept=".pdf,.doc,.docx" style="display: none;" onchange="handleResumeUpload(event)">
+                </div>
+                
+                <div id="file-info" style="background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 12px; padding: 16px; margin-top: 16px; display: none;">
+                    <strong>✓ Resume uploaded:</strong> <span id="resume-filename"></span>
+                </div>
+                
+                <div id="resume-error" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 12px; padding: 16px; margin-top: 16px; display: none; color: #fca5a5;"></div>
+                
+                <div class="button-group">
+                    <button class="btn btn-secondary" onclick="goToStep(1)">Back</button>
+                    <button class="btn btn-primary" id="resume-next-btn" onclick="goToStep(3)" disabled>
+                        Next
+                    </button>
+                    <button class="btn btn-secondary" onclick="skipResume()">Skip</button>
+                </div>
+            </div>
+            
+            <!-- Step 3: Job Description -->
+            <div class="step-content" id="step-3">
+                <div class="content-card">
+                    <div class="step-number">Step 3 of 5</div>
+                    <h1>Job Description</h1>
+                    <p class="subtitle">Optional: Paste job description for targeted answers</p>
+                </div>
+                
+                <textarea 
+                    id="jd-input" 
+                    placeholder="Paste job description here..."
+                    style="
+                        width: 100%;
+                        height: 120px;
+                        background: rgba(255, 255, 255, 0.05);
+                        border: 1px solid rgba(255, 255, 255, 0.1);
+                        border-radius: 12px;
+                        padding: 16px;
+                        color: white;
+                        font-family: inherit;
+                        font-size: 14px;
+                        resize: none;
+                        outline: none;
+                    "
+                ></textarea>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="saveJobDescription()">
+                        Next
+                    </button>
+                    <button class="btn btn-secondary" onclick="skipJD()">
+                        Skip for Now
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Step 4: Language -->
+            <div class="step-content" id="step-4">
+                <div class="content-card">
+                    <div class="step-number">Step 4 of 5</div>
+                    <h1>Select Language</h1>
+                    <p class="subtitle">Choose the language for interview answers</p>
+                </div>
+
+                <select id="language-input" style="width: 100%; padding: 16px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; color: white; font: inherit; outline: none;">
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                    <option value="hinglish">Hinglish</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="es">Spanish</option>
+                    <option value="zh">Chinese</option>
+                </select>
+
+                <div class="button-group">
+                    <button class="btn btn-secondary" onclick="goToStep(3)">Back</button>
+                    <button class="btn btn-primary" onclick="saveLanguage()">Next</button>
+                </div>
+            </div>
+
+            <!-- Step 5: Ready -->
+            <div class="step-content" id="step-5">
+                <div class="content-card">
+                    <div class="ready-icon" style="font-size: 80px; margin-bottom: 24px;">✅</div>
+                    <h1>All Set!</h1>
+                    <p class="subtitle">You're ready to practice your interview</p>
+                </div>
+                
+                <div class="message success" style="display: block;">
+                    ✓ Permissions granted<br>
+                    ✓ Ready to help you ace your interview!
+                </div>
+
+                <div style="margin: 24px 0; text-align: left; padding: 18px; border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 12px; background: rgba(96, 165, 250, 0.08);">
+                    <strong>Connect your SmartyAI subscription</strong>
+                    <p class="subtitle" style="margin: 8px 0 14px;">Sign in once. Your subscription API key is stored securely on this computer and reused for fast chat requests.</p>
+                    <input id="backend-url-input" type="url" value="https://light-snake-85.loca.lt" placeholder="Backend URL (for example https://api.example.com)" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
+                    <input id="backend-api-key-input" type="password" placeholder="Existing API key" autocomplete="off" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
+                    <input id="backend-email-input" type="email" placeholder="Email" autocomplete="email" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
+                    <input id="backend-password-input" type="password" placeholder="Password" autocomplete="current-password" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
+                    <div style="display: flex; gap: 9px; flex-wrap: wrap;">
+                        <button class="btn btn-primary" id="backend-login-btn" onclick="authenticateBackend('login')">Sign In</button>
+                        <button class="btn btn-secondary" id="backend-register-btn" onclick="authenticateBackend('register')">Create Account</button>
+                        <button class="btn btn-secondary" id="backend-api-key-btn" onclick="connectBackendApiKey()">Connect API Key</button>
+                    </div>
+                    <div id="backend-auth-status" class="subtitle" style="margin-top: 10px;"></div>
+                </div>
+
+                <div class="shortcut-list" aria-label="Meeting keyboard shortcuts">
+                    <span>Capture screenshot</span><kbd>⌘ S</kbd>
+                    <span>Toggle microphone</span><kbd>⌘ ⇧ M</kbd>
+                    <span>Toggle system audio</span><kbd>⌘ ⇧ A</kbd>
+                    <span>Move overlay left</span><kbd>⌘ ←</kbd>
+                    <span>Move overlay right</span><kbd>⌘ →</kbd>
+                    <span>Increase opacity</span><kbd>⌘ ↑</kbd>
+                    <span>Decrease opacity</span><kbd>⌘ ↓</kbd>
+                    <span>Show controls only</span><kbd>⌘ −</kbd>
+                    <span>Show full conversation</span><kbd>⌘ =</kbd>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" id="start-interview-btn" onclick="startInterview()" disabled style="background: linear-gradient(135deg, #34d399, #10b981);">
+                        Start Interview Practice
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentStep = 1;
+        let permissionsGranted = { mic: false, audio: false, screen: false };
+        let pendingPermission = null;
+        let backendAuthenticated = false;
+        const capabilityTypes = {
+            'microphone.capture': 'mic',
+            'system.audio': 'audio',
+            'screen.capture': 'screen'
+        };
+        
+        // Go to specific step
+        function goToStep(step) {
+            currentStep = step;
+            
+            // Hide all steps
+            document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
+            
+            // Show current step
+            document.getElementById(`step-${step}`).classList.add('active');
+            
+            // Update progress indicators
+            for (let i = 1; i <= 5; i++) {
+                const indicator = document.getElementById(`step-${i}-indicator`);
+                indicator.classList.remove('active', 'completed');
+                
+                if (i < step) {
+                    indicator.classList.add('completed');
+                } else if (i === step) {
+                    indicator.classList.add('active');
+                }
+            }
+        }
+        
+        async function requestCapability(type, capability) {
+            updatePermissionStatus(type, 'checking');
+            try {
+                const operation = await window.overlayAPI.requestCapability(capability);
+                if (operation.status === 'completed') return markCapabilityGranted(type);
+                showPermissionDecision(operation);
+            } catch (error) {
+                updatePermissionStatus(type, 'denied');
+                showError(error.message);
+            }
+        }
+
+        function showPermissionDecision(operation) {
+            pendingPermission = operation;
+            const type = capabilityTypes[operation.requiredCapability];
+            document.getElementById('permission-decision-title').textContent = `Permission Required: ${operation.requiredCapability}`;
+            document.getElementById('permission-decision').classList.add('visible');
+            if (type) updatePermissionStatus(type, 'checking');
+        }
+
+        async function resolveCapability(decision) {
+            if (!pendingPermission) return;
+            const permission = pendingPermission;
+            const type = capabilityTypes[permission.requiredCapability];
+            pendingPermission = null;
+            document.getElementById('permission-decision').classList.remove('visible');
+            try {
+                const operation = await window.overlayAPI.resolveCapability(permission.operationId, decision);
+                if (operation.status === 'completed') markCapabilityGranted(type);
+                else {
+                    updatePermissionStatus(type, 'denied');
+                    if (operation.error) showError(operation.error);
+                }
+            } catch (error) {
+                updatePermissionStatus(type, 'denied');
+                showError(error.message);
+            }
+        }
+
+        function markCapabilityGranted(type) {
+            permissionsGranted[type] = true;
+            updatePermissionStatus(type, 'granted');
+            document.getElementById('check-permissions-btn').disabled = !Object.values(permissionsGranted).every(Boolean);
+        }
+
+        function continueAfterPermissions() {
+            if (Object.values(permissionsGranted).every(Boolean)) goToStep(2);
+        }
+
+        window.overlayAPI.onCapabilityPermissionRequired(operation => {
+            if (operation.source !== 'desktop') showPermissionDecision(operation);
+        });
+
+        async function initializePlatformCapabilities() {
+            try {
+                const status = await window.overlayAPI.checkSystemAudio();
+                if (!status.available) {
+                    permissionsGranted.audio = true;
+                    document.getElementById('audio-description').textContent = status.reason || 'Unavailable on this platform';
+                    document.getElementById('audio-permission-button').disabled = true;
+                    updatePermissionStatus('audio', 'unavailable');
+                }
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        initializePlatformCapabilities();
+        
+        // Update permission status
+        function updatePermissionStatus(type, status) {
+            const item = document.getElementById(`perm-${type}`);
+            const statusEl = document.getElementById(`${type}-status`);
+            
+            item.classList.remove('checking', 'granted', 'denied');
+            
+            if (status === 'checking') {
+                item.classList.add('checking');
+                statusEl.innerHTML = '<span class="spinner"></span>';
+            } else if (status === 'granted') {
+                item.classList.add('granted');
+                statusEl.textContent = '✓';
+            } else if (status === 'denied') {
+                item.classList.add('denied');
+                statusEl.textContent = '✕';
+            } else if (status === 'unavailable') {
+                statusEl.textContent = '—';
+            }
+        }
+        
+        // Skip resume
+        function skipResume() {
+            goToStep(3);
+        }
+        
+        // Handle resume upload
+        function handleResumeUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            // Validate file size (5MB max)
+            if (file.size > 5 * 1024 * 1024) {
+                const errorEl = document.getElementById('resume-error');
+                errorEl.textContent = 'File too large. Max 5MB allowed.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+            if (!allowedTypes.includes(file.type)) {
+                const errorEl = document.getElementById('resume-error');
+                errorEl.textContent = 'Invalid file type. Please upload PDF, DOC, or DOCX.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            // Show file info
+            document.getElementById('resume-filename').textContent = file.name;
+            document.getElementById('file-info').style.display = 'block';
+            document.getElementById('resume-error').style.display = 'none';
+            
+            // Read file and convert to base64
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const arrayBuffer = e.target.result;
+                    // Convert ArrayBuffer to base64
+                    const base64 = btoa(
+                        new Uint8Array(arrayBuffer)
+                            .reduce((data, byte) => data + String.fromCharCode(byte), '')
+                    );
+                    
+                    // Prepare data in format expected by main.js
+                    const fileData = {
+                        buffer: base64,
+                        name: file.name,
+                        type: file.type
+                    };
+                    
+                    // Call resume extraction API
+                    const result = await window.overlayAPI.extractResumeBuffer(fileData);
+                    
+                    if (result && result.ok) {
+                        // Save profile
+                        await window.overlayAPI.saveProfile(result.data);
+                        document.getElementById('resume-next-btn').disabled = false;
+                        window.showNotification('✅ Resume extracted successfully!');
+                        console.log('✅ Resume saved:', result.data);
+                    } else {
+                        throw new Error(result?.error || 'Extraction failed');
+                    }
+                } catch (error) {
+                    console.error('Resume extraction error:', error);
+                    const errorEl = document.getElementById('resume-error');
+                    errorEl.textContent = 'Failed to process resume: ' + error.message;
+                    errorEl.style.display = 'block';
+                    document.getElementById('file-info').style.display = 'none';
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+        
+        // Click upload zone
+        document.getElementById('upload-zone').addEventListener('click', () => {
+            document.getElementById('resume-input').click();
+        });
+        
+        // Drag and drop
+        const uploadZone = document.getElementById('upload-zone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = 'rgba(96, 165, 250, 0.8)';
+            uploadZone.style.background = 'rgba(96, 165, 250, 0.1)';
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+            uploadZone.style.background = 'transparent';
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+            uploadZone.style.background = 'transparent';
+            
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                document.getElementById('resume-input').files = e.dataTransfer.files;
+                handleResumeUpload({ target: { files: [file] } });
+            }
+        });
+        
+        // Save job description
+        async function saveJobDescription() {
+            const jdText = document.getElementById('jd-input').value.trim();
+            
+            if (jdText) {
+                await window.overlayAPI.saveJD(jdText);
+                console.log('✅ Job description saved');
+            }
+            
+            goToStep(4);
+        }
+        
+        // Skip JD
+        function skipJD() {
+            goToStep(4);
+        }
+
+        function saveLanguage() {
+            const language = document.getElementById('language-input').value;
+            localStorage.setItem('selectedLanguage', language);
+            goToStep(5);
+        }
+        
+        // Show error
+        function showError(message) {
+            const errorEl = document.getElementById('error-message');
+            errorEl.textContent = message;
+            errorEl.classList.add('visible');
+        }
+        
+        // Start interview
+        async function authenticateBackend(mode) {
+            const status = document.getElementById('backend-auth-status');
+            const url = document.getElementById('backend-url-input').value.trim();
+            const email = document.getElementById('backend-email-input').value.trim();
+            const password = document.getElementById('backend-password-input').value;
+            status.textContent = mode === 'register' ? 'Creating account...' : 'Signing in...';
+            try {
+                const result = await window.overlayAPI.authenticateBackend({ mode, url, email, password, name: email.split('@')[0] });
+                if (!result?.success) throw new Error(result?.error || 'Could not connect to backend');
+                backendAuthenticated = true;
+                document.getElementById('start-interview-btn').disabled = false;
+                status.textContent = `Connected: ${result.user?.plan || 'active'} plan (${result.user?.email || email})`;
+                status.style.color = '#6ee7b7';
+            } catch (error) {
+                backendAuthenticated = false;
+                document.getElementById('start-interview-btn').disabled = true;
+                status.textContent = error.message;
+                status.style.color = '#fca5a5';
+            }
+        }
+
+        async function connectBackendApiKey() {
+            const status = document.getElementById('backend-auth-status');
+            const url = document.getElementById('backend-url-input').value.trim();
+            const apiKey = document.getElementById('backend-api-key-input').value.trim();
+            status.textContent = 'Validating API key...';
+            try {
+                const result = await window.overlayAPI.saveBackendConfig(url, apiKey);
+                if (!result?.success) throw new Error(result?.error || 'API key validation failed');
+                backendAuthenticated = true;
+                document.getElementById('start-interview-btn').disabled = false;
+                status.textContent = `Connected with API key${result.user?.email ? ` (${result.user.email})` : ''}`;
+                status.style.color = '#6ee7b7';
+            } catch (error) {
+                backendAuthenticated = false;
+                document.getElementById('start-interview-btn').disabled = true;
+                status.textContent = error.message;
+                status.style.color = '#fca5a5';
+            }
+        }
+
+        async function startInterview() {
+            if (!backendAuthenticated) {
+                showError('Sign in to your SmartyAI subscription before starting.');
+                return;
+            }
+            const result = await window.overlayAPI.completeOnboarding();
+            if (!result || !result.success) {
+                showError(result?.error || 'Could not complete onboarding. Please try again.');
+                return;
+            }
+            window.location.href = 'index-stt-only.html';
+        }
+        
+        // Show notification toast
+        window.showNotification = function(message) {
+            // Create toast element
+            const toast = document.createElement('div');
+            toast.className = 'notification-toast';
+            toast.textContent = message;
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: rgba(96, 165, 250, 0.95);
+                color: white;
+                padding: 16px 24px;
+                border-radius: 12px;
+                font-size: 14px;
+                font-weight: 600;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+                z-index: 10000;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(toast);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+        
+        // Add animation styles
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

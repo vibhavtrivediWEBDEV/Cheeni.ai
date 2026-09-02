@@ -1,0 +1,192 @@
+{
+  "constitutionalMetrics": {
+    "version": "1.0",
+    "platform": "bhavishyaPublisher",
+    "lastUpdated": "2026-06-27T00:00:00Z",
+    
+    "articles": {
+      "article-I-command-event-separation": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: ALM_EVENTS_v1 vocabulary defined - prevented command/event mixing"
+        ],
+        "immune": true,
+        "lastEnforcedByAlias": "article-I-command-event-separation"
+      },
+      
+      "article-II-durable-facts": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: EMBEDDINGS_GENERATED named in past tense - prevented transient naming"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-II-durable-facts"
+      },
+      
+      "article-III-atomicity": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastVerified": "2026-06-27",
+        "lastConstrainedDecision": null,
+        "architecturalRole": "FOUNDATIONAL",
+        "status": "ACTIVE",
+        "verifications": [
+          "2026-06-27: constitutional-stress-article-iii.ts verified atomic rollback"
+        ],
+        "decisions": [],
+        "immune": true
+      },
+      
+      "article-IV-domain-integration": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": null,
+        "enforcementCount": 0,
+        "status": "ACTIVE",
+        "recentEvidence": [],
+        "immune": false,
+        "lastEnforcedByAlias": "article-IV-domain-integration"
+      },
+      
+      "article-V-causal-dependencies": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: Dependency graph defined - prevented out-of-order processing"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-V-causal-dependencies"
+      },
+      
+      "article-VI-versioning": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: ALM_EVENTS_v1 versioned - prevented semantic drift"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-VI-versioning"
+      },
+      
+      "article-VII-replay-boundaries": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": null,
+        "enforcementCount": 0,
+        "status": "ACTIVE",
+        "recentEvidence": [],
+        "immune": false,
+        "lastEnforcedByAlias": "article-VII-replay-boundaries"
+      },
+      
+      "article-VIII-read-models": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: capability_embeddings table created as read model - prevented event log querying"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-VIII-read-models"
+      },
+      
+      "article-IX-ownership": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 3,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: EmbeddingContext owns capability_embeddings - prevented cross-context writes",
+          "2026-06-27: BenchmarkContext owns benchmark_results - prevented ownership conflicts",
+          "2026-06-27: Migrations 004-006 reviewed - verified boundaries"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-IX-ownership"
+      },
+      
+      "article-X-idempotency": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 5,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: constitutional-stress-article-x.ts - prevented duplicate processing",
+          "2026-06-27: constitutional-stress-article-x-concurrent.ts - prevented race conditions",
+          "2026-06-27: event_processing_log table - prevented replay corruption",
+          "2026-06-27: IdempotentSubscriber base class - prevented duplicate artifacts",
+          "2026-06-27: Processing log reviewed - verified idempotency"
+        ],
+        "immune": true,
+        "lastEnforcedByAlias": "article-X-idempotency"
+      },
+      
+      "article-XI-preserves-options": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: Constitution reviewed for technology independence - prevented vendor lock-in"
+        ],
+        "immune": false,
+        "lastEnforcedByAlias": "article-XI-preserves-options"
+      },
+      
+      "article-XII-constitutional-evolution": {
+        "ratified": "2026-06-27",
+        "lastReviewed": "2026-06-27",
+        "lastEvidence": "2026-06-27",
+        "enforcementCount": 1,
+        "status": "ACTIVE",
+        "recentEvidence": [
+          "2026-06-27: Metrics tracking system created - prevented constitutional bloat"
+        ],
+        "immune": true,
+        "lastEnforcedByAlias": "article-XII-constitutional-evolution"
+      }
+    },
+    
+    "summary": {
+      "totalArticles": 12,
+      "activeArticles": 12,
+      "archivedArticles": 0,
+      "immuneArticles": 4,
+      "totalEnforcements": 18,
+      "avgEnforcementsPerActiveArticle": 1.5,
+      "orphanRules": 0,
+      "nextScheduledReview": "2026-08-26"
+    },
+    
+    "reviewPolicy": {
+      "reviewCycleDays": 60,
+      "checkFrequency": "weekly",
+      "nextReview": "2026-08-26",
+      "pruningQuestion": "If this article were removed today, could two competent engineers independently build incompatible implementations?",
+      "reviewQuestions": [
+        "Is this still preventing incompatible implementations?",
+        "Is another article already implying this?",
+        "Has this become obvious implementation guidance?",
+        "Is this duplicated elsewhere?"
+      ]
+    }
+  }
+}

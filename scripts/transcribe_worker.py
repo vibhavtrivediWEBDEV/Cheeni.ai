@@ -3,6 +3,7 @@ import json
 import os
 import struct
 import sys
+import tempfile
 from array import array
 
 from faster_whisper import WhisperModel
@@ -31,7 +32,10 @@ def raw_pcm_to_wav(raw_path):
         ))
         pcm_data = samples.tobytes()
 
-    wav_path = f"/tmp/system_audio_{os.getpid()}_{os.path.basename(raw_path)}.wav"
+    wav_path = os.path.join(
+        tempfile.gettempdir(),
+        f"system_audio_{os.getpid()}_{os.path.basename(raw_path)}.wav",
+    )
     data_size = len(pcm_data)
     header = b"".join((
         b"RIFF", struct.pack("<I", 36 + data_size), b"WAVEfmt ",

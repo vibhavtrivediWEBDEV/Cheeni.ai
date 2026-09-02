@@ -4,7 +4,7 @@
   "description": "Core Audio Tap implementation for system audio capture - replaces BlackHole",
   "main": "index.js",
   "scripts": {
-    "install": "./build.sh",
+    "install": "node ../scripts/build-native.js",
     "build": "./build.sh",
     "clean": "rm -f system_audio_capture"
   },

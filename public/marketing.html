@@ -372,6 +372,28 @@
     .compare-col li::before { content: ""; width: 7px; height: 7px; border: 1px solid #777; border-radius: 50%; }
     .compare-col.positive li::before { border: 0; background: var(--signal); }
 
+    .pricing { background: #0a0e0d; }
+    .pricing-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+    .download-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
+    .download-card { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 22px 20px; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: rgba(16,20,19,.92); }
+    .download-card h3 { margin: 0; font-size: 22px; }
+    .download-card p { margin: 0; color: var(--muted); }
+    .download-card .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+    .download-card .tag { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.08); color: #dfe8de; background: rgba(255,255,255,.02); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .download-card .button { width: fit-content; }
+    .price-card { padding: 28px 22px; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: rgba(255,255,255,.02); display: flex; flex-direction: column; gap: 18px; }
+    .price-card.featured { border-color: rgba(var(--signal-rgb),.55); background: linear-gradient(180deg, rgba(var(--signal-rgb),.12), rgba(255,255,255,.02)); box-shadow: 0 18px 40px rgba(var(--signal-rgb),.08); }
+    .price-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .price-card h3 { margin: 0; font-size: 18px; font-weight: 600; }
+    .badge { display: inline-flex; padding: 6px 8px; border-radius: 999px; background: rgba(var(--signal-rgb),.12); color: var(--signal); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .price { display: flex; align-items: baseline; gap: 6px; }
+    .price strong { font-size: 38px; font-family: "Manrope", sans-serif; }
+    .price span { color: var(--muted); }
+    .price-card p { margin: 0; color: var(--muted); font-size: 13px; }
+    .price-features { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; color: #dfe3df; font-size: 13px; }
+    .price-features li::before { content: "✓"; color: var(--signal); margin-right: 8px; }
+    .price-card .button { margin-top: auto; width: 100%; }
+
     .final-cta { padding: 160px 0; text-align: center; }
     .final-cta h2 { max-width: 950px; margin: 20px auto 24px; font-size: clamp(50px,7vw,96px); line-height: .98; font-weight: 500; }
     .final-cta p { color: var(--muted); font-size: 19px; }
@@ -464,9 +486,9 @@
       <a class="brand" href="#top" aria-label="ParakeetPro.ai home"><span class="brand-mark" aria-hidden="true"></span>ParakeetPro.ai</a>
       <button class="mobile-menu" id="menuButton" aria-label="Open navigation" aria-expanded="false">Menu</button>
       <nav class="nav-links" id="navLinks" aria-label="Main navigation">
-        <a href="#product">Product</a><a href="#workflow">How it works</a><a href="#security">Security</a>
+        <a href="#product">Product</a><a href="#workflow">How it works</a><a href="#security">Security</a><a href="#pricing">Pricing</a><a href="#download">Download</a>
         <a href="mailto:sales@parakeetpro.ai?subject=ParakeetPro%20Enterprise">Enterprise</a>
-        <a class="nav-cta" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Early%20Access">Request early access</a>
+        <a class="nav-cta" href="#download">Download app</a>
       </nav>
     </div>
   </header>
@@ -478,7 +500,7 @@
           <span class="eyebrow">Private desktop intelligence</span>
           <h1>Your AI copilot for every important conversation.</h1>
           <p class="hero-lede">ParakeetPro listens, understands context, and gives you the intelligence you need in real time, without pulling you out of the room.</p>
-          <div class="hero-actions"><a class="button primary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Early%20Access">Request early access <span aria-hidden="true">&#8599;</span></a><a class="button secondary" href="#product">See how it works <span aria-hidden="true">&#8595;</span></a></div>
+          <div class="hero-actions"><a class="button primary" href="#download">Download app <span aria-hidden="true">&#8599;</span></a><a class="button secondary" href="#product">See how it works <span aria-hidden="true">&#8595;</span></a></div>
           <div class="hero-proof"><span>Native macOS experience</span><span>Real-time voice input</span><span>Multi-display ready</span></div>
         </div>
         <div class="stage-wrap reveal">
@@ -572,6 +594,69 @@
     <section class="compare"><div class="shell">
       <div class="section-heading reveal"><span class="eyebrow">Why ParakeetPro</span><h2>Stay in the room.</h2><p style="color:#5d625f">The advantage is not more information. It is the right intelligence without losing focus.</p></div>
       <div class="compare-grid reveal"><div class="compare-col"><h3>Without ParakeetPro</h3><ul><li>Context switching</li><li>Searching during meetings</li><li>Taking manual notes</li><li>Losing important details</li><li>Preparing at the last minute</li></ul></div><div class="compare-col positive"><h3>With ParakeetPro</h3><ul><li>Stay focused</li><li>Get contextual intelligence</li><li>Capture important information</li><li>Move faster</li><li>Enter prepared</li></ul></div></div>
+    </div></section>
+
+    <section class="pricing" id="pricing"><div class="shell">
+      <div class="section-heading reveal"><span class="eyebrow">Simple pricing</span><h2>Choose the plan that fits how often you need AI help.</h2><p>All plans include secure auth, live conversation guidance, and real-time desktop support.</p></div>
+      <div class="pricing-grid reveal">
+        <article class="price-card">
+          <div class="price-top"><h3>Daily</h3></div>
+          <div class="price"><strong>₹9</strong><span>/day</span></div>
+          <p>Perfect for quick interview or meeting prep.</p>
+          <ul class="price-features"><li>50 AI prompts</li><li>Voice + text support</li><li>Desktop overlay</li></ul>
+          <a class="button secondary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Daily%20Plan">Start daily</a>
+        </article>
+
+        <article class="price-card">
+          <div class="price-top"><h3>Weekly</h3></div>
+          <div class="price"><strong>₹99</strong><span>/week</span></div>
+          <p>Better for regular prep and daily usage.</p>
+          <ul class="price-features"><li>250 AI prompts</li><li>Conversation memory</li><li>Priority support</li></ul>
+          <a class="button secondary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Weekly%20Plan">Start weekly</a>
+        </article>
+
+        <article class="price-card featured">
+          <div class="price-top"><h3>Monthly</h3><span class="badge">Popular</span></div>
+          <div class="price"><strong>₹999</strong><span>/month</span></div>
+          <p>Best for professionals who use it all month.</p>
+          <ul class="price-features"><li>1,200 AI prompts</li><li>Full feature access</li><li>Priority assistance</li></ul>
+          <a class="button primary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Monthly%20Plan">Choose monthly</a>
+        </article>
+
+        <article class="price-card">
+          <div class="price-top"><h3>Yearly</h3></div>
+          <div class="price"><strong>₹9,999</strong><span>/year</span></div>
+          <p>Best value for ongoing usage and teams.</p>
+          <ul class="price-features"><li>15,000 AI prompts</li><li>Annual savings</li><li>Advanced support</li></ul>
+          <a class="button secondary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Yearly%20Plan">Choose yearly</a>
+        </article>
+      </div>
+    </div></section>
+
+    <section class="download" id="download"><div class="shell">
+      <div class="section-heading reveal"><span class="eyebrow">Download</span><h2>Install the desktop app on your machine.</h2><p>Built for Mac and Windows. Download the package that matches your setup and start with your subscription flow.</p></div>
+      <div class="download-grid reveal">
+        <article class="download-card">
+          <div>
+            <div class="meta"><span class="tag">macOS 13+</span></div>
+            <h3>SmartyAI DMG</h3>
+            <p>Choose the package that matches your Mac processor.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="button primary" href="/downloads/SmartyAI-1.0.0-mac-arm64.dmg" download>Apple Silicon</a>
+            <a class="button secondary" href="/downloads/SmartyAI-1.0.0-mac-x64.dmg" download>Intel Mac</a>
+          </div>
+        </article>
+
+        <article class="download-card">
+          <div>
+            <div class="meta"><span class="tag">Windows</span></div>
+            <h3>SmartyAI Windows build</h3>
+            <p>Windows x64 installer package for enterprise and personal setup.</p>
+          </div>
+          <a class="button secondary" href="/downloads/smartyai-1.0.0-x64.nsis.7z" download>Download Windows build</a>
+        </article>
+      </div>
     </div></section>
 
     <section class="final-cta" id="access"><div class="shell reveal"><span class="eyebrow">Built for people whose time is worth more</span><h2>Walk into every important conversation prepared.</h2><p>Meet ParakeetPro, your AI copilot for high-stakes conversations.</p><a class="button primary" href="mailto:access@parakeetpro.ai?subject=ParakeetPro%20Early%20Access">Request early access <span aria-hidden="true">&#8599;</span></a></div></section>

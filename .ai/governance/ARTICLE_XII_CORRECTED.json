@@ -1,0 +1,143 @@
+{
+  "article": {
+    "number": "XII",
+    "title": "Constitutional Pruning",
+    "status": "CORRECTED",
+    "date": "2026-06-27",
+    "sections": {
+      "§12.1": {
+        "title": "Purpose",
+        "text": "The constitution must become smaller over time.",
+        "principle": "A constitutional rule exists only while it actively constrains architectural decisions. Rules that no longer influence design belong in implementation guidance."
+      },
+      "§12.2": {
+        "title": "Constitutional Test (Admission)",
+        "test": "A rule belongs in this document only if removing it would allow two competent engineers to independently build incompatible implementations.",
+        "outcomes": {
+          "YES": "Constitutional (prevents architectural divergence)",
+          "NO": "Implementation Guide (belongs elsewhere)"
+        },
+        "appliedAt": [
+          "Admission: Before any new article is added",
+          "Review: Every 60 days for all articles",
+          "Archival: Before moving any rule to implementation guidance"
+        ]
+      },
+      "§12.3": {
+        "title": "Three Types of Constitutional Evidence",
+        "intro": "The metrics system tracks three distinct concepts:",
+        "types": [
+          {
+            "name": "lastVerified",
+            "definition": "A runtime or structural test proved the invariant still holds.",
+            "example": {
+              "event": "Concurrent idempotency test",
+              "result": "PASSED: Article X verified under race conditions",
+              "type": "verification, not evidence of necessity"
+            }
+          },
+          {
+            "name": "lastConstrainedDecision",
+            "definition": "Architecture review referenced this rule to constrain design.",
+            "example": {
+              "event": "Rejected synchronous event emission",
+              "reason": "Violates Article III (atomicity required)",
+              "type": "evidence the rule is still constitutional"
+            }
+          },
+          {
+            "name": "lastReviewed",
+            "definition": "Humans revisited the article and answered the review questions.",
+            "example": {
+              "event": "2026-08-26: Architecture board reviewed Article III",
+              "decision": "KEEP (foundational constraint)"
+            }
+          }
+        ]
+      },
+      "§12.4": {
+        "title": "Architectural Roles",
+        "intro": "Instead of counting 'enforcements', each article declares its role:",
+        "principle": "Frequency ≠ Importance. A foundational rule that prevents disaster once is more constitutional than a boundary rule referenced daily.",
+        "roles": [
+          {
+            "name": "FOUNDATIONAL",
+            "definition": "Platform would fail without this",
+            "examples": ["Article I", "Article III", "Article X"]
+          },
+          {
+            "name": "BOUNDARY",
+            "definition": "Separates contexts or responsibilities",
+            "examples": ["Article IX"]
+          },
+          {
+            "name": "EVOLUTION",
+            "definition": "Enables controlled change",
+            "examples": ["Article VI", "Article XII"]
+          },
+          {
+            "name": "SAFETY",
+            "definition": "Prevents specific failure modes",
+            "examples": ["Article II", "Article VII"]
+          }
+        ]
+      },
+      "§12.5": {
+        "title": "Review Cycle (Not Automatic Archival)",
+        "reviewCycleDays": 60,
+        "principle": "Every 60 days each article enters review.",
+        "reviewQuestions": [
+          "Is this still preventing incompatible implementations?",
+          "Is another article already implying this?",
+          "Has this become obvious implementation guidance?",
+          "Is this duplicated elsewhere?"
+        ],
+        "keyInsight": "The clock triggers the review. The clock never triggers archival.",
+        "archivalRequires": [
+          "Architecture board approval",
+          "All four review questions answered",
+          "No pending architectural decisions reference it"
+        ]
+      },
+      "§12.6": {
+        "title": "Archival Criteria",
+        "mayArchiveWhen": [
+          "✓ No architectural decision depends on it",
+          "✓ No constitutional test enforces it",
+          "✓ Removing it would not permit divergence",
+          "✓ Another active article guarantees the same property"
+        ],
+        "destination": "docs/ARCHIVED_CONSTITUTION_v1.md"
+      },
+      "§12.7": {
+        "title": "Immutable Core",
+        "cannotArchive": [
+          "Article I: Command-Event Separation — Defines platform paradigm",
+          "Article III: Event Atomicity — Guarantees data integrity",
+          "Article X: Idempotent Consumers — Guarantees reliability",
+          "Article XII: Constitutional Evolution — Meta-rule for evolution"
+        ],
+        "reason": "These define the platform's architectural identity."
+      },
+      "§12.8": {
+        "title": "Principle",
+        "quote": "A constitution should not grow forever. Every archived rule is evidence that the architecture became simpler without becoming weaker.",
+        "insights": [
+          "Constitutional rules prevent problems",
+          "Implementation guides suggest solutions",
+          "Quiet constitutional rules are often the most important—they work precisely because they're always present, not because they're frequently referenced"
+        ]
+      },
+      "§12.9": {
+        "title": "Size Constraint",
+        "principle": "The governance system must always be smaller than the thing it governs.",
+        "measurements": [
+          "Lines of constitutional text < Lines of implementation code",
+          "Number of architects < Number of engineers",
+          "Time spent on governance < Time spent on development"
+        ],
+        "whenViolated": "Immediate architecture review required. Consider splitting the system or simplifying the constitution."
+      }
+    }
+  }
+}

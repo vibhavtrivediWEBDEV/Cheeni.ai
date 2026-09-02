@@ -1,0 +1,191 @@
+{
+  "definition": "A capability is a specific skill or expertise that an agent provides",
+  "taxonomy": {
+    "dynamic_categories": true,
+    "hierarchy_depth": 3,
+    "level_1_domain": {
+      "description": "Top-level domain classification",
+      "dynamic": true,
+      "examples": ["finance", "legal", "devops", "security", "content", "data"],
+      "publisher_defined": true
+    },
+    "level_2_category": {
+      "description": "Sub-domain category under each domain",
+      "dynamic": true,
+      "examples": {
+        "finance": ["gst-filing", "tax-planning", "bookkeeping", "invoicing"],
+        "legal": ["contract-review", "compliance", "legal-research"],
+        "devops": ["kubernetes", "terraform", "monitoring", "cicd"],
+        "security": ["audit", "penetration-testing", "compliance"],
+        "content": ["writing", "seo", "marketing"],
+        "data": ["analytics", "visualization", "ml"]
+      },
+      "publisher_defined": true,
+      "validation": "Must not conflict with existing categories in same domain"
+    },
+    "level_3_skills": {
+      "description": "Specific skills under each category",
+      "dynamic": true,
+      "examples": {
+        "gst-filing": ["gst-registration", "gst-return-filing", "gst-audit", "gst-refund"],
+        "contract-review": ["contract-analysis", "risk-assessment", "compliance-check"]
+      },
+      "publisher_defined": true,
+      "validation": "Must be specific enough to differentiate from other skills"
+    }
+  },
+  "registry_format": {
+    "example": {
+      "capabilities": [
+        {
+          "domain": "finance",
+          "category": "gst-filing",
+          "skills": ["gst-registration", "gst-return-filing"],
+          "specificity": "specific",
+          "aliases": ["GST", "Goods and Services Tax", "tax filing India"]
+        }
+      ]
+    }
+  },
+  "dynamic_category_registration": {
+    "process": [
+      {
+        "step": 1,
+        "action": "Publisher defines new category",
+        "validation": "Gateway checks for conflicts"
+      },
+      {
+        "step": 2,
+        "action": "If unique, category added to registry",
+        "automatic": true
+      },
+      {
+        "step": 3,
+        "action": "Category available for all publishers",
+        "visibility": "public"
+      }
+    ],
+    "validation_rules": [
+      "Category name must be unique within domain",
+      "No duplicate or overlapping categories",
+      "Must have clear, descriptive name",
+      "Cannot be trademarked without permission",
+      "No offensive or inappropriate names"
+    ],
+    "conflict_resolution": {
+      "exact_match": "Reject registration, suggest existing category",
+      "similar_match": "Notify publisher of similar categories",
+      "synonym_detected": "Suggest using existing category instead",
+      "resolution_time": "24 hours for manual review"
+    }
+  },
+  "category_evolution": {
+    "merging": {
+      "trigger": "Two categories become redundant",
+      "process": [
+        "Identify overlap",
+        "Merge into canonical category",
+        "Redirect existing agents",
+        "Notify affected publishers"
+      ]
+    },
+    "splitting": {
+      "trigger": "Category too broad",
+      "process": [
+        "Identify sub-categories",
+        "Create new specific categories",
+        "Migrate existing agents",
+        "Update search indexing"
+      ]
+    },
+    "deprecation": {
+      "trigger": "Category no longer relevant",
+      "process": [
+        "Mark as deprecated",
+        "30-day sunset period",
+        "Migrate agents to alternatives",
+        "Remove from search"
+      ]
+    }
+  },
+  "specificity_levels": {
+    "specific": {
+      "description": "Narrow, well-defined skill",
+      "characteristics": ["Clear use case", "Higher pricing potential"],
+      "example": "GST return filing for e-commerce sellers",
+      "value": "highest"
+    },
+    "category": {
+      "description": "Broader skill set",
+      "characteristics": ["Multiple applications", "Moderate pricing"],
+      "example": "GST filing (covers registration, returns, audits)",
+      "value": "medium"
+    },
+    "domain": {
+      "description": "General expertise",
+      "characteristics": ["Many applications", "Lower pricing"],
+      "example": "Finance (covers GST, tax, bookkeeping)",
+      "value": "lowest"
+    }
+  },
+  "matching_logic": {
+    "user_query": "Help with GST registration for my shop",
+    "step_1": "Extract capabilities → gst-registration",
+    "step_2": "Rank agents by specificity, rating, confidence",
+    "step_3": "Select best agent → highest score agent"
+  },
+  "anti_patterns": [
+    {
+      "bad": "Finance expert",
+      "good": "GST filing specialist for Indian retailers",
+      "issue": "Too broad"
+    },
+    {
+      "bad": "GST registration for electronics shops in Bangalore",
+      "good": "GST registration for retailers",
+      "issue": "Too narrow"
+    },
+    {
+      "bad": "Tax help",
+      "good": "Income tax filing or GST filing",
+      "issue": "Ambiguous"
+    }
+  ],
+  "aliases": {
+    "purpose": "Help users find the agent even if they don't use exact terminology",
+    "format": {
+      "aliases": [
+        {"term": "GST", "type": "primary"},
+        {"term": "Goods and Services Tax", "type": "formal"},
+        {"term": "tax filing", "type": "common"}
+      ]
+    }
+  },
+  "co_occurrence": {
+    "gst-filing_and_bookkeeping": {"synergy_score": 0.85},
+    "tax-planning_and_gst-filing": {"synergy_score": 0.75},
+    "contract-review_and_compliance": {"synergy_score": 0.7}
+  },
+  "verification_stages": [
+    "Self-declaration: Publisher claims capability",
+    "Automated test: Gateway runs sample request",
+    "User verification: Users rate after use",
+    "Manual review: For verified tier"
+  ],
+  "evolution": {
+    "example": {
+      "v1": "gst-registration",
+      "v2": "+ gst-return-filing",
+      "v3": "+ gst-audit"
+    },
+    "version_tracking": "Version history tracked in registry"
+  },
+  "deprecation": {
+    "steps": [
+      "Mark as deprecated",
+      "30-day sunset",
+      "Notify users",
+      "Migrate to alternatives"
+    ]
+  }
+}

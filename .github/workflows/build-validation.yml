@@ -1,0 +1,53 @@
+name: Build validation artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ci
+      - run: npm run build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartyai-windows-x64-unsigned
+          path: |
+            dist/SmartyAI-Setup-*.exe
+            dist/SmartyAI-Portable-*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS x64 and arm64
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ci
+      - run: npm run build:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartyai-macos-unsigned
+          path: |
+            dist/SmartyAI-*.dmg
+            dist/SmartyAI-*.zip
+          if-no-files-found: error

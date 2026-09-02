@@ -1,0 +1,179 @@
+{
+  "interaction_flow": {
+    "entry_points": {
+      "primary": {
+        "type": "natural_language_search",
+        "placeholder": "What do you need help with?",
+        "examples": [
+          "File GST returns for Q4",
+          "Review this vendor contract",
+          "Set up Kubernetes monitoring",
+          "Generate monthly financial report"
+        ]
+      },
+      "secondary": {
+        "type": "category_browse",
+        "display": "Optional - for users who prefer exploration",
+        "categories": ["Finance", "Legal", "DevOps", "Content", "Data"]
+      }
+    },
+    "routing_logic": {
+      "step_1": {
+        "name": "Input Analysis",
+        "actions": [
+          "Parse user request",
+          "Identify task type",
+          "Extract constraints",
+          "Calculate confidence score"
+        ]
+      },
+      "step_2": {
+        "name": "Confidence-Based Action",
+        "high_confidence": {
+          "threshold": ">= 90%",
+          "behavior": {
+            "agent_selection": "automatic",
+            "user_action": "Budget approval only",
+            "time_saved": "No manual search needed"
+          }
+        },
+        "medium_confidence": {
+          "threshold": "70-89%",
+          "behavior": {
+            "agent_selection": "Show top 3",
+            "user_action": "Quick selection from curated list",
+            "display": "Ranked by relevance + rating"
+          }
+        },
+        "low_confidence": {
+          "threshold": "< 70%",
+          "behavior": {
+            "agent_selection": "Guided clarification",
+            "user_action": "Answer 2-3 questions",
+            "refinement": "Re-route with higher confidence"
+          }
+        }
+      },
+      "step_3": {
+        "name": "Budget Approval",
+        "display": {
+          "show_cost_estimate": true,
+          "time_estimate": true,
+          "confidence_bar": true,
+          "agent_details": true
+        },
+        "actions": {
+          "approve": "Begin task execution",
+          "change_agent": "View alternatives",
+          "modify_requirements": "Return to step 1"
+        }
+      },
+      "step_4": {
+        "name": "Task Execution",
+        "tracking": {
+          "real_time_progress": true,
+          "milestone_notifications": true,
+          "estimated_completion": true
+        },
+        "user_interaction": {
+          "minimal": "Auto-update on completion",
+          "moderate": "Checkpoints for approval",
+          "high": "Collaborative execution with feedback"
+        }
+      },
+      "step_5": {
+        "name": "Completion & Payment",
+        "actions": [
+          "Review results",
+          "Approve and release escrow",
+          "Rate agent (optional)",
+          "Add to preferred list (optional)"
+        ]
+      }
+    }
+  },
+  "user_experience_principles": {
+    "principle_1": {
+      "name": "Minimal Friction",
+      "guideline": "Every additional click reduces conversion by 10%",
+      "implementation": [
+        "Auto-selection when confident",
+        "Budget approval as only manual step",
+        "Remember preferences for next time"
+      ]
+    },
+    "principle_2": {
+      "name": "Transparent Cost",
+      "guideline": "No budget surprises",
+      "implementation": [
+        "Show estimate before commitment",
+        "Escrow protection visible",
+        "Clear refund policy"
+      ]
+    },
+    "principle_3": {
+      "name": "Progressive Disclosure",
+      "guideline": "Show info when needed",
+      "implementation": [
+        "Simple view by default",
+        "Advanced details on demand",
+        "Expert mode for power users"
+      ]
+    },
+    "principle_4": {
+      "name": "Learning from Behavior",
+      "guideline": "Implicit signals over explicit feedback",
+      "implementation": [
+        "Track agent selections",
+        "Monitor budget patterns",
+        "Adapt to usage patterns",
+        "Prefer frequently used agents"
+      ]
+    }
+  },
+  "edge_cases": {
+    "no_matching_agent": {
+      "detection": "Confidence < 30% after clarification",
+      "response": "Suggest similar agents or request directory addition",
+      "fallback": "Connect to support team"
+    },
+    "agent_unavailable": {
+      "detection": "Health check failed",
+      "response": "Auto-suggest next best agent",
+      "user_message": "Agent temporarily unavailable. Showing alternatives..."
+    },
+    "budget_exceeded": {
+      "detection": "Daily limit reached",
+      "response": "Ask user to increase limit or wait until tomorrow",
+      "display": "Show daily budget usage chart"
+    },
+    "task_complexity_mismatch": {
+      "detection": "Agent capabilities insufficient for request",
+      "response": "Suggest higher-tier agent or break into subtasks",
+      "user_choice": "Accept recommendation or proceed anyway"
+    }
+  },
+  "mobile_optimization": {
+    "touch_targets": {
+      "minimum_size": "44px",
+      "spacing": "8px between elements"
+    },
+    "simplified_views": {
+      "home": "Search + recent tasks",
+      "task_list": "Active tasks only",
+      "agent_card": "Essential info only"
+    },
+    "performance": {
+      "load_time": "< 2s on 3G",
+      "animations": "Minimal to reduce battery",
+      "offline": "View task history"
+    }
+  },
+  "accessibility": {
+    "screen_reader": "All elements labeled",
+    "keyboard_navigation": "Full support",
+    "color_contrast": "WCAG AA compliant",
+    "font_sizes": "Scalable 14-24px",
+    "alt_text": "All images described"
+  }
+}

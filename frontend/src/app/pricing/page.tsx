@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { getPlans } from "@/lib/api";
+
+export const metadata: Metadata = { title: "Pricing", description: "SmartyAI plans and message quotas. Current activation uses a manual development workflow.", alternates: { canonical: "/pricing" } };
+
+export default async function PricingPage() {
+  const plans = await getPlans();
+  return <main className="min-h-screen bg-ink text-paper"><SiteHeader /><section className="hero-grid px-5 py-20 text-center md:px-10 md:py-28"><p className="text-xs font-bold uppercase tracking-[.18em] text-gold">Pricing</p><h1 className="display-type mt-4 text-6xl font-semibold tracking-normal md:text-8xl">Simple access. Honest status.</h1><p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-[#aaa397]">Plans control server-side chat quota. Activation is currently a manual development operation, not a live card checkout or verified payment flow.</p></section><section className="px-5 pb-24 md:px-10"><div className="mx-auto grid max-w-[1200px] gap-px border border-white/10 bg-white/10 md:grid-cols-2 lg:grid-cols-4">{plans.length ? plans.map((plan) => <article key={plan.key} className="bg-[#11110f] p-7"><p className="text-xs font-bold uppercase tracking-[.14em] text-gold">{plan.name}</p><p className="display-type mt-6 text-5xl font-semibold">₹{plan.price}</p><p className="mt-2 text-xs text-[#817a6f]">{plan.durationDays} days</p><div className="my-6 h-px bg-white/10" /><p className="flex items-center gap-2 text-sm"><Check size={15} className="text-gold" />{plan.quota.toLocaleString()} chat messages</p><p className="mt-3 min-h-12 text-xs leading-5 text-[#918a7e]">{plan.description}</p><Link href="/register" className="mt-7 block border border-gold/50 px-4 py-3 text-center text-sm font-bold text-gold-bright">Create account</Link></article>) : <div className="col-span-full bg-[#11110f] p-8 text-center text-sm text-[#aaa397]">The plan service is currently unavailable. No purchase has been attempted.</div>}</div><p className="mx-auto mt-8 max-w-[1200px] border-l-2 border-gold pl-4 text-xs leading-5 text-[#8d867a]">Development note: selecting a plan from the authenticated dashboard calls the backend manual activation endpoint, which immediately records status as paid with provider “manual.” This is not production payment verification.</p></section><SiteFooter /></main>;
+}

@@ -20,13 +20,7 @@ async function captureDisplay(displayId) {
 
     console.log(`📸 Found ${sources.length} screen sources`);
 
-    // Find the source matching our display
-    // Note: desktopCapturer sources are ordered by display ID
-    const source = sources.find((s, index) => {
-      // Sources are indexed starting from 0, display IDs start from 69733382...
-      // We'll match by position instead
-      return index === (displayId - 69733382); // Primary display is usually 69733382
-    }) || sources[0]; // Fallback to first source
+    const source = sources.find(candidate => candidate.display_id === String(displayId)) || sources[0];
 
     if (!source) {
       throw new Error('No display source found');

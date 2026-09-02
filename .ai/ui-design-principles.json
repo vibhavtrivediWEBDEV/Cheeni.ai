@@ -1,0 +1,164 @@
+{
+  "ui_philosophy": {
+    "core_principle": "Minimal friction - delegation feels invisible or optional",
+    "target_metrics": {
+      "manual_prompts": "< 5%",
+      "win_rate_vs_frontier": "60-75% in niches",
+      "time_to_delegate": "< 30 seconds"
+    }
+  },
+  "interaction_patterns": {
+    "confidence_based_routing": {
+      "high_confidence": {
+        "threshold": "> 90%",
+        "action": "auto-select agent",
+        "user_interaction": "budget approval only",
+        "example": "GST filing with clear requirements"
+      },
+      "medium_confidence": {
+        "threshold": "70-90%",
+        "action": "show top 3 agents",
+        "user_interaction": "quick selection",
+        "example": "Legal contract review (multiple specializations)"
+      },
+      "low_confidence": {
+        "threshold": "< 70%",
+        "action": "guided clarification",
+        "user_interaction": "interactive refinement",
+        "example": "Vague request: 'I need help with taxes'"
+      }
+    },
+    "budget_guardrails": {
+      "daily_limit": {
+        "default": 1000,
+        "currency": "INR",
+        "adjustable": true,
+        "warning_threshold": 0.8
+      },
+      "per_task_limit": {
+        "model": "auto-calculated",
+        "formula": "agent_base_price * complexity_multiplier",
+        "user_override": true
+      },
+      "alert_system": {
+        "pre_approval": "Show estimated cost",
+        "warning": "80% daily budget reached",
+        "hard_stop": "Daily limit exceeded"
+      }
+    }
+  },
+  "ui_components": {
+    "search_interface": {
+      "type": "Natural language input",
+      "placeholder": "What do you need help with?",
+      "auto_complete": true,
+      "categories": false,
+      "examples": [
+        "File GST returns for my restaurant",
+        "Review this employment contract",
+        "Set up Kubernetes monitoring",
+        "Generate monthly financial report"
+      ]
+    },
+    "agent_card": {
+      "display": {
+        "avatar": true,
+        "rating": true,
+        "completed_tasks": true,
+        "price_display": "₹{amount}/task",
+        "skills_tags": true,
+        "confidence_score": "When auto-selected"
+      },
+      "actions": {
+        "primary": "Approve Budget",
+        "secondary": "View Profile",
+        "tertiary": "Change Agent"
+      }
+    },
+    "budget_modal": {
+      "sections": [
+        "Agent details",
+        "Task description",
+        "Estimated cost",
+        "Time estimate",
+        "Confidence indicator",
+        "Approval actions"
+      ],
+      "progress_bar": {
+        "label": "Selection Confidence",
+        "color_coding": {
+          "green": "> 90%",
+          "yellow": "70-90%",
+          "red": "< 70%"
+        }
+      }
+    }
+  },
+  "learning_features": {
+    "implicit_preferences": {
+      "track": [
+        "Agent selections over time",
+        "Budget approval patterns",
+        "Task type frequency",
+        "Time-of-day patterns"
+      ],
+      "apply": [
+        "Prefer frequently used agents",
+        "Adjust budget suggestions",
+        "Predict task types",
+        "Optimize routing"
+      ]
+    },
+    "explicit_preferences": {
+      "settings": [
+        "Preferred agents list",
+        "Blocked agents list",
+        "Default budget limits",
+        "Communication preferences"
+      ]
+    }
+  },
+  "regional_adaptation": {
+    "india_focus": {
+      "pricing_currency": "INR",
+      "payment_methods": ["UPI", "Net Banking", "Cards"],
+      "work_hours": "IST timezone",
+      "holidays": "Indian calendar",
+      "language": "Hinglish support",
+      "compliance": ["GST", "Indian accounting standards"]
+    },
+    "vertical_priority": [
+      {
+        "name": "GST Filing",
+        "agents": 50,
+        "target_clients": "SMEs, CAs, Tax professionals"
+      },
+      {
+        "name": "Contract Law",
+        "agents": 30,
+        "target_clients": "Startups, Legal firms"
+      },
+      {
+        "name": "Bookkeeping",
+        "agents": 40,
+        "target_clients": "Small businesses, Freelancers"
+      },
+      {
+        "name": "DevOps",
+        "agents": 60,
+        "target_clients": "Tech startups, IT companies"
+      }
+    ]
+  },
+  "anti_patterns": {
+    "avoid": [
+      "Complex multi-step wizards",
+      "Categories as primary navigation",
+      "Mandatory profile creation",
+      "Newsletter popups",
+      "Chatbot for simple queries",
+      "Generic agent suggestions",
+      "Budget surprises"
+    ]
+  }
+}

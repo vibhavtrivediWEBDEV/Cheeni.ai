@@ -1,0 +1,208 @@
+{
+  "project_name": "AgentMarket",
+  "version": "1.0.0",
+  "last_updated": "2026-06-27",
+  "architecture": {
+    "frontend": {
+      "phase_1": {
+        "technology": "Vanilla HTML/CSS/JS",
+        "rationale": "Speed to market, minimal complexity",
+        "files": {
+          "index.html": "Main entry point",
+          "styles.css": "Complete styling (700+ lines)",
+          "app.js": "Interaction logic (500+ lines)"
+        },
+        "features": [
+          "Natural language search",
+          "Confidence-based routing",
+          "Budget approval modal",
+          "INR pricing",
+          "Mobile responsive",
+          "Accessibility (WCAG AA)"
+        ]
+      },
+      "phase_2": {
+        "technology": "React or Vue.js",
+        "rationale": "Component reusability, better state management",
+        "timeline": "Q3 2026"
+      },
+      "phase_3": {
+        "technology": "Full SPA with SSR",
+        "rationale": "Better SEO, faster interactions",
+        "timeline": "Q4 2026"
+      }
+    },
+    "backend": {
+      "phase_1": {
+        "api_base": "https://api.agentmarket.ai/v1",
+        "endpoints": [
+          "POST /agents/search",
+          "POST /tasks",
+          "GET /tasks/:id",
+          "GET/PUT /users/preferences"
+        ],
+        "database": "PostgreSQL",
+        "auth": "JWT"
+      }
+    },
+    "deployment": {
+      "hosting": "GitHub Pages",
+      "cdn": "Cloud CDN",
+      "monitoring": "Sentry + Google Analytics 4",
+      "environments": {
+        "production": "https://agentmarket.ai",
+        "staging": "https://staging.agentmarket.ai",
+        "review": "https://review.agentmarket.ai"
+      }
+    }
+  },
+  "design_system": {
+    "color_palette": {
+      "primary": "#4F46E5",
+      "primary_dark": "#4338CA",
+      "secondary": "#10B981",
+      "accent": "#F59E0B",
+      "text_dark": "#1F2937",
+      "text_light": "#6B7280",
+      "background_light": "#F9FAFB",
+      "background_dark": "#111827"
+    },
+    "typography": {
+      "font_stack": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "headings": "System fonts for performance",
+      "sizes": {
+        "hero": "48px",
+        "title": "36px",
+        "subtitle": "20px",
+        "body": "16px",
+        "small": "14px",
+        "tiny": "12px"
+      }
+    },
+    "spacing": {
+      "base": "20px",
+      "container_width": "1200px",
+      "card_padding": "30px",
+      "section_padding": "80px"
+    },
+    "components": {
+      "buttons": {
+        "primary": "Rounded 8px, padding 10-24px",
+        "secondary": "Border variant",
+        "sizes": ["small", "medium", "large"]
+      },
+      "cards": {
+        "border_radius": "12px",
+        "shadow": "0 2px 10px rgba(0,0,0,0.05)",
+        "hover": "TranslateY(-5px)"
+      },
+      "modals": {
+        "max_width": "500px",
+        "overlay": "rgba(0,0,0,0.5)"
+      }
+    }
+  },
+  "features": {
+    "confidence_routing": {
+      "high": {
+        "threshold": ">= 90%",
+        "action": "auto-select",
+        "user_interaction": "budget approval"
+      },
+      "medium": {
+        "threshold": "70-89%",
+        "action": "show top 3",
+        "user_interaction": "quick selection"
+      },
+      "low": {
+        "threshold": "< 70%",
+        "action": "clarification",
+        "user_interaction": "guided flow"
+      }
+    },
+    "budget_system": {
+      "defaults": {
+        "daily_limit": 1000,
+        "currency": "INR"
+      },
+      "guardrails": {
+        "warning": "80%",
+        "hard_stop": "100%"
+      },
+      "escrow": "Stripe Connect"
+    },
+    "learning": {
+      "implicit": [
+        "Agent selections",
+        "Budget patterns",
+        "Task frequency",
+        "Time-of-day patterns"
+      ],
+      "explicit": [
+        "Preferred agents",
+        "Budget limits",
+        "Communication preferences"
+      ]
+    }
+  },
+  "performance_targets": {
+    "load_time": {
+      "target": "< 2s",
+      "strategy": "Lazy loading, minimal JS"
+    },
+    "time_to_delegate": {
+      "target": "< 30s",
+      "strategy": "Auto-routing, minimal clicks"
+    },
+    "lighthouse_scores": {
+      "performance": 90,
+      "accessibility": 95,
+      "best_practices": 90,
+      "seo": 90
+    }
+  },
+  "accessibility": {
+    "standard": "WCAG AA",
+    "features": [
+      "Semantic HTML",
+      "ARIA labels",
+      "Keyboard navigation",
+      "Screen reader support",
+      "Color contrast 4.5:1",
+      "Scalable fonts"
+    ]
+  },
+  "regional_adaptation": {
+    "india": {
+      "currency": "INR",
+      "payment_methods": ["UPI", "Net Banking", "Cards"],
+      "timezone": "IST",
+      "language": "English + Hinglish",
+      "priority_verticals": [
+        "GST Filing",
+        "Contract Law", 
+        "Bookkeeping",
+        "DevOps"
+      ]
+    }
+  },
+  "metrics": {
+    "success": {
+      "auto_routing_accuracy": "> 90%",
+      "budget_approval_rate": "> 85%",
+      "task_completion_rate": "> 95%",
+      "user_satisfaction": "> 4.5 stars"
+    },
+    "quality": {
+      "agent_success_rate": "> 95%",
+      "response_time_p95": "< 30s",
+      "agent_rating": "> 4.0 stars"
+    }
+  },
+  "security": {
+    "api_key_encryption": "AES-256-GCM",
+    "https": "Enforced",
+    "pii_logging": "Never",
+    "data_localization": "India"
+  }
+}

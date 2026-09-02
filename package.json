@@ -1,7 +1,7 @@
 {
-  "name": "cheeni",
-  "version": "1.0.0",
-  "description": "Production-ready floating dark overlay window with screen-share exclusion for privacy",
+  "name": "smartyai",
+  "version": "1.0.6",
+  "description": "AI-powered desktop assistant for important conversations",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -9,10 +9,20 @@
     "build": "electron-builder",
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
-    "setup:stt": "pip3 install SpeechRecognition pyaudio",
-    "setup:stt-offline": "pip3 install SpeechRecognition pyaudio pocketsphinx whisper",
-    "postinstall": "cd native-audio && npm install",
-    "rebuild:native": "cd native-audio && npm run build"
+    "release:mac": "bash scripts/release-macos.sh",
+    "release:mac:internal": "bash scripts/release-macos-internal.sh",
+    "postinstall": "node scripts/build-native.js",
+    "rebuild:native": "node scripts/build-native.js",
+    "test:security": "electron scripts/verify-secure-storage.js",
+    "test:capabilities": "electron scripts/verify-capability-manager.js",
+    "test:platform": "node scripts/verify-platform-nodes.js",
+    "test:audio": "node scripts/verify-audio-providers.js",
+    "test:native-runtime": "node scripts/verify-native-runtime.js",
+    "test:glm-local": "electron scripts/verify-local-glm.js",
+    "test:glm-latency": "electron scripts/verify-glm-latency.js",
+    "test:server": "npm ci --prefix server && npm run check --prefix server && npm test --prefix server",
+    "test:ci": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:platform && npm run test:audio && npm run test:server",
+    "test:release": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:security && npm run test:capabilities && npm run test:platform && npm run test:audio && npm run test:native-runtime && npm run test:server"
   },
   "keywords": [
     "electron",
@@ -24,17 +34,79 @@
   "author": "Hypervision",
   "homepage": "https://hypervision.co.in",
   "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "axios": "^1.20.0",
+    "dotenv": "^16.4.5",
+    "form-data": "^4.0.4"
+  },
   "build": {
-    "appId": "co.in.hypervision.cheeni",
-    "productName": "Cheeni",
+    "appId": "co.in.hypervision.smartyai",
+    "productName": "SmartyAI",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "chat-service.js",
+      "system-audio-capture.js",
+      "native-ocr/vision_ocr",
+      "native-whisper/whisper-cli",
+      "native-whisper/ggml-tiny.bin",
+      "public/**/*",
+      "src/**/*",
+      "!public/**/*.backup*",
+      "!native-audio/**/*.bak*",
+      "!native-audio/build/**/*",
+      "!native-audio/test*",
+      "!native-audio/*old*"
+    ],
+    "asarUnpack": [
+      "native-audio/system_audio_capture",
+      "native-ocr/vision_ocr",
+      "native-whisper/whisper-cli",
+      "native-whisper/ggml-tiny.bin"
+    ],
+    "win": {
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    },
     "mac": {
+      "files": [
+        "swift-audio-helper-production.js",
+        "native-audio/system_audio_capture",
+        "native-ocr/vision_ocr",
+        "native-whisper/whisper-cli",
+        "native-whisper/ggml-tiny.bin"
+      ],
       "category": "public.app-category.productivity",
-      "icon": "public/icon.icns",
-      "hardenedRuntime": true,
-      "gatekeeperAssess": false,
-      "entitlements": "entitlements.mac.plist",
-      "entitlementsInherit": "entitlements.mac.plist",
-      "info": "Info.plist",
+      "minimumSystemVersion": "13.0",
       "target": [
         {
           "target": "dmg",
@@ -44,57 +116,16 @@
           "target": "zip",
           "arch": ["x64", "arm64"]
         }
-      ]
-    }
-  },
-  "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
-  },
-  "dependencies": {
-    "axios": "^1.20.0",
-    "dotenv": "^16.4.5"
-  },
-  "build": {
-    "appId": "com.hypervision.cheeni.app",
-    "productName": "Cheeni",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "main.js",
-      "preload.js",
-      "chat-service.js",
-      "system-audio-capture.js",
-      "swift-audio-helper-production.js",
-      "public/**/*",
-      "src/**/*",
-      "native-audio/**/*",
-      "scripts/**/*",
-      ".env"
-    ],
-    "asarUnpack": [
-      "native-audio/**/*",
-      "swift-audio-helper-production.js",
-      "scripts/**/*"
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "public/icon.ico"
-    },
-    "mac": {
-      "target": "dmg",
-      "icon": "public/icon.icns",
+      ],
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "entitlements.mac.plist",
-      "entitlementsInherit": "entitlements.mac.plist"
-    },
-    "extraResources": [
-      {
-        "from": ".env",
-        "to": ".env"
+      "entitlementsInherit": "entitlements.mac.plist",
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "SmartyAI captures system audio only when you start transcription for a conversation.",
+        "NSScreenCaptureUsageDescription": "SmartyAI captures your screen only when you request visual context or screenshot assistance.",
+        "NSMicrophoneUsageDescription": "SmartyAI uses your microphone only when you start voice input or transcription."
       }
-    ]
+    }
   }
 }

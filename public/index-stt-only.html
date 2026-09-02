@@ -1031,6 +1031,67 @@
         color: rgba(170,255,211,0.94);
     }
 
+    .settings-dialog {
+        width: min(430px, calc(100vw - 32px));
+        padding: 0;
+        color: #f3f6fa;
+        background: #171a1f;
+        border: 1px solid rgba(255,255,255,0.16);
+        border-radius: 8px;
+        box-shadow: 0 24px 80px rgba(0,0,0,0.55);
+    }
+
+    .settings-dialog::backdrop {
+        background: rgba(4,6,9,0.72);
+        backdrop-filter: blur(4px);
+    }
+
+    .settings-form {
+        display: grid;
+        gap: 14px;
+        padding: 20px;
+    }
+
+    .settings-form h2 {
+        margin: 0;
+        font-size: 16px;
+        letter-spacing: 0;
+    }
+
+    .settings-field {
+        display: grid;
+        gap: 6px;
+        font-size: 11px;
+        color: rgba(255,255,255,0.72);
+    }
+
+    .settings-field input {
+        min-width: 0;
+        padding: 10px 11px;
+        color: #fff;
+        background: rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 5px;
+        outline: none;
+    }
+
+    .settings-field input:focus {
+        border-color: rgba(125,183,255,0.65);
+    }
+
+    .settings-status {
+        min-height: 17px;
+        margin: 0;
+        color: rgba(255,255,255,0.58);
+        font-size: 10px;
+    }
+
+    .settings-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
 
     /* =========================================================
        SCROLLBAR — ULTRA SUBTLE
@@ -1479,6 +1540,25 @@
         </div>
     </div>
 
+    <dialog class="settings-dialog" id="settings-dialog">
+        <form class="settings-form" id="settings-form">
+            <h2>Chat Connection</h2>
+            <label class="settings-field">
+                Backend URL
+                <input id="backend-url" type="url" placeholder="https://api.example.com" required autocomplete="url">
+            </label>
+            <label class="settings-field">
+                Access token
+                <input id="backend-token" type="password" placeholder="Leave blank to keep saved token" autocomplete="off">
+            </label>
+            <p class="settings-status" id="backend-status"></p>
+            <div class="settings-actions">
+                <button class="btn" id="btn-settings-cancel" type="button">Cancel</button>
+                <button class="btn primary" type="submit">Save</button>
+            </div>
+        </form>
+    </dialog>
+
     <div id="cheeni-container">
         <!-- Control Bar -->
         <div id="control-bar">
@@ -1522,6 +1602,7 @@
                 <button class="btn primary" id="btn-mic" title="Toggle microphone (⌘⇧M)">🎙 Mic</button>
                 <button class="btn" id="btn-system-audio-capture" title="Toggle system audio (⌘⇧A)">🔊 System Audio</button>
                 <button class="btn" id="btn-screenshot" title="Capture & analyze screen (⌘S)">📸</button>
+                <button class="btn" id="btn-regenerate" title="Regenerate last answer (⌘⇧\)" aria-label="Regenerate last answer">↻</button>
                 <button class="btn" id="btn-move-left" title="Move overlay left (⌘←)">←</button>
                 <button class="btn" id="btn-move-right" title="Move overlay right (⌘→)">→</button>
                 <button class="btn" id="btn-compact" title="Show controls only (⌘-)">−</button>
@@ -1603,7 +1684,9 @@
             showAllMessages: false, // By default, show only last message
             selectedLanguage: supportedLanguages.includes(storedLanguage) ? storedLanguage : 'en',
             debounceTimer: null,
-            lastTranscript: ''
+            lastTranscript: '',
+            glmConfigured: false,
+            isGenerating: false
         };
 
         // DOM Elements
@@ -1620,6 +1703,7 @@
             btnMic: document.getElementById('btn-mic'),
             btnSystemAudioCapture: document.getElementById('btn-system-audio-capture'),
             btnScreenshot: document.getElementById('btn-screenshot'),
+            btnRegenerate: document.getElementById('btn-regenerate'),
             btnMoveLeft: document.getElementById('btn-move-left'),
             btnMoveRight: document.getElementById('btn-move-right'),
             btnCompact: document.getElementById('btn-compact'),
@@ -1630,6 +1714,12 @@
             btnClear: document.getElementById('btn-clear'),
             btnClose: document.getElementById('btn-close'),
             btnSettings: document.getElementById('btn-settings'),
+            settingsDialog: document.getElementById('settings-dialog'),
+            settingsForm: document.getElementById('settings-form'),
+            backendUrl: document.getElementById('backend-url'),
+            backendToken: document.getElementById('backend-token'),
+            backendStatus: document.getElementById('backend-status'),
+            btnSettingsCancel: document.getElementById('btn-settings-cancel'),
             btnUpdateProfile: document.getElementById('btn-update-profile'),
             messageToggle: document.getElementById('messageToggle'),
             languageSelector: document.getElementById('languageSelector'),
@@ -1640,8 +1730,11 @@
          * Initialize Speech Recognition (MediaRecorder + Whisper)
          * Uses local Whisper via Electron IPC (100% offline, no network)
          */
-        let mediaRecorder = null;
-        let audioChunks = [];
+        let microphoneStream = null;
+        let microphoneContext = null;
+        let microphoneSource = null;
+        let microphoneProcessor = null;
+        let microphoneChunks = [];
         let isSystemAudioCapturing = false;
         let isSystemAudioBusy = false;
         let systemAudioBufferQueue = [];
@@ -1702,47 +1795,30 @@
         }
 
         /**
-         * Start listening (MediaRecorder)
+         * Start listening (Web Audio PCM)
          */
         async function startListening() {
             try {
                 // ALWAYS use default microphone for "🎙 Mic" button (NOT BlackHole)
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 
                 // Log selected device
-                const track = stream.getAudioTracks()[0];
+                const track = microphoneStream.getAudioTracks()[0];
                 console.log('🎤 Using default microphone:', track.label);
                 
-                mediaRecorder = new MediaRecorder(stream);
-                audioChunks = [];
-
-                mediaRecorder.ondataavailable = (e) => {
-                    audioChunks.push(e.data);
+                microphoneContext = new AudioContext();
+                microphoneSource = microphoneContext.createMediaStreamSource(microphoneStream);
+                microphoneProcessor = microphoneContext.createScriptProcessor(4096, 1, 1);
+                microphoneChunks = [];
+                microphoneProcessor.onaudioprocess = event => {
+                    microphoneChunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
                 };
+                const silentOutput = microphoneContext.createGain();
+                silentOutput.gain.value = 0;
+                microphoneSource.connect(microphoneProcessor);
+                microphoneProcessor.connect(silentOutput);
+                silentOutput.connect(microphoneContext.destination);
 
-                mediaRecorder.onstop = async () => {
-                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                    const arrayBuffer = await audioBlob.arrayBuffer();
-
-                    elements.glmStatusText.textContent = 'Transcribing...';
-                    elements.sttStatusText.textContent = 'Processing...';
-                    
-                    const result = await window.overlayAPI.transcribeAudio(arrayBuffer, state.selectedLanguage);
-
-                    if (result.success && result.text) {
-                        addMessage('user', result.text, 'speech');
-                        sendToGLM(result.text);
-                        elements.sttStatusText.textContent = 'Whisper Ready';
-                    } else {
-                        showError('Transcription failed: ' + (result.error || 'Unknown error'));
-                        elements.sttStatusText.textContent = 'Error';
-                    }
-                    
-                    elements.glmStatusText.textContent = 'Connected';
-                    stream.getTracks().forEach(track => track.stop());
-                };
-
-                mediaRecorder.start();
                 state.isListening = true;
                 updateMicStatus('LISTENING', 'active');
                 elements.btnMic.textContent = '🔴 Stop';
@@ -1758,18 +1834,64 @@
         }
 
         /**
-         * Stop listening (MediaRecorder)
+         * Stop listening and transcribe the captured PCM audio
          */
-        function stopListening() {
-            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-                mediaRecorder.stop();
-            }
+        async function stopListening() {
+            const context = microphoneContext;
+            const chunks = microphoneChunks;
+            microphoneProcessor?.disconnect();
+            microphoneSource?.disconnect();
+            microphoneStream?.getTracks().forEach(track => track.stop());
+            await context?.close();
             state.isListening = false;
             updateMicStatus('IDLE', '');
             elements.btnMic.textContent = '🎙 Mic';
             elements.btnMic.classList.remove('danger');
             elements.errorBanner.classList.remove('visible');
-            elements.sttStatusText.textContent = 'Whisper Ready';
+            elements.sttStatusText.textContent = 'Processing...';
+
+            const wav = encodeMicrophoneWav(chunks, context?.sampleRate || 48000);
+            const result = await window.overlayAPI.transcribeAudio(wav, state.selectedLanguage);
+            if (result.success && result.text) {
+                addMessage('user', result.text, 'speech');
+                sendToGLM(result.text);
+                elements.sttStatusText.textContent = 'Whisper Ready';
+            } else {
+                showError('Transcription failed: ' + (result.error || 'Unknown error'));
+                elements.sttStatusText.textContent = 'Error';
+            }
+        }
+
+        function encodeMicrophoneWav(chunks, inputSampleRate) {
+            const inputLength = chunks.reduce((total, chunk) => total + chunk.length, 0);
+            const input = new Float32Array(inputLength);
+            let inputOffset = 0;
+            for (const chunk of chunks) {
+                input.set(chunk, inputOffset);
+                inputOffset += chunk.length;
+            }
+
+            const outputLength = Math.floor(input.length * 16000 / inputSampleRate);
+            const wav = new ArrayBuffer(44 + outputLength * 2);
+            const view = new DataView(wav);
+            const writeText = (offset, text) => [...text].forEach((character, index) => view.setUint8(offset + index, character.charCodeAt(0)));
+            writeText(0, 'RIFF');
+            view.setUint32(4, 36 + outputLength * 2, true);
+            writeText(8, 'WAVEfmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, 16000, true);
+            view.setUint32(28, 32000, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeText(36, 'data');
+            view.setUint32(40, outputLength * 2, true);
+            for (let outputIndex = 0; outputIndex < outputLength; outputIndex++) {
+                const sample = Math.max(-1, Math.min(1, input[Math.floor(outputIndex * inputSampleRate / 16000)] || 0));
+                view.setInt16(44 + outputIndex * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+            }
+            return wav;
         }
 
         /**
@@ -1786,25 +1908,54 @@
         /**
          * Send message to GLM-5 via IPC bridge
          */
-        async function sendToGLM(message) {
+        async function sendToGLM(message, { recordUser = true } = {}) {
             console.log('📤 sendToGLM called with:', message.substring(0, 100));
+
+            if (!state.glmConfigured) {
+                showError('Sign in to your SmartyAI account to use chat.');
+                elements.glmStatus.classList.add('error');
+                elements.glmStatusText.textContent = 'Sign in required';
+                window.location.href = 'onboarding.html?step=5';
+                return false;
+            }
+
+            if (state.isGenerating) {
+                showNotification('Please wait for the current answer to finish.', 'info');
+                return false;
+            }
+
+            state.isGenerating = true;
             
             // Add to history
-            state.conversationHistory.push({
-                role: 'user',
-                content: message
-            });
+            if (recordUser) {
+                state.conversationHistory.push({
+                    role: 'user',
+                    content: message
+                });
+            }
 
             elements.glmStatusText.textContent = 'Thinking...';
             elements.glmStatus.classList.remove('connected');
+            let assistantMessage = '';
+            let streamedMessageElement = null;
 
             try {
                 console.log('🔄 Calling window.overlayAPI.glmChat...');
                 console.log('📊 History length:', state.conversationHistory.length);
                 console.log('🌐 Language:', state.selectedLanguage);
                 
-                // Use IPC bridge with language parameter
-                const result = await window.overlayAPI.glmChat(message, state.conversationHistory, state.selectedLanguage);
+                const receiveChunk = chunk => {
+                    assistantMessage += chunk;
+                    if (!streamedMessageElement) {
+                        streamedMessageElement = addMessage('assistant', '', 'text');
+                        elements.glmStatusText.textContent = 'Answering...';
+                    }
+                    streamedMessageElement.textContent = assistantMessage;
+                    elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+                };
+                const result = window.overlayAPI.glmChatStream
+                    ? await window.overlayAPI.glmChatStream(message, state.conversationHistory, state.selectedLanguage, receiveChunk)
+                    : await window.overlayAPI.glmChat(message, state.conversationHistory, state.selectedLanguage);
 
                 console.log('📥 GLM response:', result);
 
@@ -1812,7 +1963,7 @@
                     throw new Error(result.error || 'Unknown error');
                 }
 
-                const assistantMessage = result.response;
+                assistantMessage = result.response;
                 console.log('✅ GLM message:', assistantMessage.substring(0, 100));
 
                 // Add assistant response
@@ -1821,17 +1972,56 @@
                     content: assistantMessage
                 });
 
-                addMessage('assistant', assistantMessage, 'text');
+                if (streamedMessageElement) {
+                    streamedMessageElement.replaceChildren();
+                    renderParsedResponse(streamedMessageElement, assistantMessage);
+                } else {
+                    addMessage('assistant', assistantMessage, 'text');
+                }
                 
                 elements.glmStatus.classList.add('connected');
                 elements.glmStatusText.textContent = 'Ready';
                 elements.errorBanner.classList.remove('visible');
+                return true;
 
             } catch (error) {
                 console.error('❌ GLM API error:', error);
+                if (streamedMessageElement) {
+                    streamedMessageElement.closest('.message')?.remove();
+                    updateMessageVisibility();
+                }
                 showError('Failed to connect to GLM-5: ' + error.message);
                 elements.glmStatus.classList.add('error');
                 elements.glmStatusText.textContent = 'Error';
+                return false;
+            } finally {
+                state.isGenerating = false;
+            }
+        }
+
+        async function regenerateLastAnswer() {
+            if (state.isGenerating) {
+                showNotification('Please wait for the current answer to finish.', 'info');
+                return;
+            }
+
+            const previousAnswer = state.conversationHistory.at(-1);
+            const previousQuestion = state.conversationHistory.at(-2);
+            if (previousQuestion?.role !== 'user' || previousAnswer?.role !== 'assistant') {
+                showNotification('No completed answer is available to regenerate.', 'info');
+                return;
+            }
+
+            const assistantMessages = elements.chatMessages.querySelectorAll('.message.assistant');
+            const previousAnswerElement = assistantMessages.item(assistantMessages.length - 1);
+            state.conversationHistory.pop();
+            previousAnswerElement?.remove();
+            updateMessageVisibility();
+
+            const succeeded = await sendToGLM(previousQuestion.content, { recordUser: false });
+            if (!succeeded) {
+                state.conversationHistory.push(previousAnswer);
+                addMessage('assistant', previousAnswer.content, 'text');
             }
         }
 
@@ -1870,6 +2060,7 @@
             
             // Update message visibility
             updateMessageVisibility();
+            return textDiv;
         }
 
         /**
@@ -2132,6 +2323,8 @@
             console.log('🧹 Chat cleared');
         });
 
+        elements.btnRegenerate.addEventListener('click', () => regenerateLastAnswer());
+
         elements.btnClose.addEventListener('click', async () => {
             await window.overlayAPI.closeWindow();
         });
@@ -2168,6 +2361,7 @@
 
         const shortcutActions = {
             screenshot: () => elements.btnScreenshot.click(),
+            regenerate: () => regenerateLastAnswer(),
             microphone: () => elements.btnMic.click(),
             'system-audio': () => elements.btnSystemAudioCapture.click(),
             'move-left': () => elements.btnMoveLeft.click(),
@@ -2190,10 +2384,50 @@
             }
         });
 
-        // Settings button - future settings page
         elements.btnSettings.addEventListener('click', async () => {
-            window.alert('Settings page coming soon! Use ⚙️ button to update your profile.');
+            const result = await window.overlayAPI.getBackendConfig();
+            if (!result.success) {
+                showError(result.error || 'Could not load chat settings');
+                return;
+            }
+            state.glmConfigured = Boolean(result.url && result.configured);
+            elements.backendUrl.value = result.url;
+            elements.backendToken.value = '';
+            elements.backendStatus.textContent = result.configured
+                ? 'A token is stored securely on this Mac.'
+                : 'Enter the short-lived token issued after login.';
+            elements.settingsDialog.showModal();
         });
+
+        elements.btnSettingsCancel.addEventListener('click', () => elements.settingsDialog.close());
+
+        elements.settingsForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const result = await window.overlayAPI.saveBackendConfig(
+                elements.backendUrl.value,
+                elements.backendToken.value
+            );
+            if (!result.success) {
+                elements.backendStatus.textContent = result.error || 'Could not save chat settings';
+                return;
+            }
+            elements.settingsDialog.close();
+            state.glmConfigured = true;
+            elements.glmStatus.classList.remove('error');
+            elements.glmStatus.classList.add('connected');
+            elements.glmStatusText.textContent = 'Ready';
+            showNotification('Chat connection saved securely.', 'success');
+        });
+
+        async function refreshBackendStatus() {
+            const result = await window.overlayAPI.getBackendConfig();
+            state.glmConfigured = Boolean(result.success && result.url && result.configured);
+            elements.glmStatus.classList.toggle('connected', state.glmConfigured);
+            elements.glmStatus.classList.toggle('error', !state.glmConfigured);
+            elements.glmStatusText.textContent = state.glmConfigured ? 'Ready' : 'Setup required';
+        }
+
+        refreshBackendStatus();
 
         elements.messageToggle.addEventListener('click', toggleMessages);
 
@@ -2239,16 +2473,17 @@
                     const glmMessage = `Yaha screen se extract hua text hai, isse samjho:\n\n${result.text}`;
                     console.log('📤 Sending to GLM:', glmMessage.substring(0, 100));
                     
-                    sendToGLM(glmMessage);
+                    if (state.glmConfigured) {
+                        sendToGLM(glmMessage);
+                    } else {
+                        showNotification('Screen text captured. Configure GLM in Settings to analyze it.', 'success');
+                    }
                 } else {
                     // Show helpful error message
                     let errorMsg = result.error || 'Unknown error';
                     console.error('❌ OCR Error:', errorMsg);
                     
-                    // Check if it's a Tesseract installation issue
-                    if (errorMsg.includes('Tesseract') || errorMsg.includes('tesseract')) {
-                        errorMsg = 'Tesseract OCR not installed.\n\nQuick fix:\nRun in terminal: bash INSTALL_TESSERACT.sh\n\nOr see: TESSERACT_FIX_NOW.md';
-                    } else if (errorMsg.includes('No text detected')) {
+                    if (errorMsg.includes('No text detected')) {
                         // Helpful message for no text detected
                         errorMsg = 'No readable text found on screen.\n\nTips:\n• Open a document, browser, or app with text\n• Use light mode (white background)\n• Ensure text is clear and readable\n• Try with larger font size';
                     }
@@ -2264,6 +2499,11 @@
 
         // Keyboard shortcut
         document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.code === 'Backslash') {
+                e.preventDefault();
+                regenerateLastAnswer();
+                return;
+            }
             if (e.key === 'Escape') {
                 window.close();
             }
@@ -2421,20 +2661,7 @@
             selectLanguage(state.selectedLanguage);
             await initializeSpeech();
             initializeAutoResize();
-            
-            // Send default greeting to start the conversation
-            elements.glmStatusText.textContent = 'Initializing...';
-            const greetingMessage = 'Hi there Introduce yourself';
-            
-            sendToGLM(greetingMessage)
-                .then(() => {
-                    console.log('✅ GLM-5 connected and greeting sent');
-                    elements.glmStatusText.textContent = 'Ready';
-                })
-                .catch(err => {
-                    console.error('GLM initialization failed:', err);
-                    elements.glmStatusText.textContent = 'Error';
-                });
+            elements.glmStatusText.textContent = 'Ready';
         });
 
         /**

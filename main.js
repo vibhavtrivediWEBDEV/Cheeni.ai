@@ -4,16 +4,45 @@
  * Each screen gets its own independent overlay window with GLM-5 chat integration
  */
 
-const { app, BrowserWindow, screen, ipcMain, systemPreferences, desktopCapturer, shell, globalShortcut } = require('electron');
+const { app, BrowserWindow, screen, ipcMain: rawIpcMain, systemPreferences, desktopCapturer, shell, globalShortcut, session } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const fs = require('fs');
 const os = require('os');
 const FormData = require('form-data');
 const axios = require('axios');
-const { spawn } = require('child_process');
-const { chatWithGLM, testConnection } = require('./chat-service');
+const { spawn, spawnSync } = require('child_process');
 const { captureDisplay, captureAllDisplays } = require('./src/services/screenshotService');
+const secureStorage = require('./src/services/secureStorage');
+const { CapabilityManager } = require('./src/services/capabilityManager');
+const { createPlatformNode } = require('./src/platform');
 const { registerSystemAudioIPC, getSystemAudioCapture } = require('./system-audio-capture');
+
+function getBundledPath(...segments) {
+  const root = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar.unpacked')
+    : __dirname;
+  return path.join(root, ...segments);
+}
+
+function importLegacyUserData() {
+  const currentDirectory = app.getPath('userData');
+  const appDataDirectory = app.getPath('appData');
+  const legacyDirectories = ['cheeni', 'Cheeni'].map(name => path.join(appDataDirectory, name));
+  const filenames = ['profile.json', 'job-description.txt', 'settings.json'];
+
+  for (const legacyDirectory of legacyDirectories) {
+    if (legacyDirectory === currentDirectory || !fs.existsSync(legacyDirectory)) continue;
+    for (const filename of filenames) {
+      const source = path.join(legacyDirectory, filename);
+      const destination = path.join(currentDirectory, filename);
+      if (fs.existsSync(source) && !fs.existsSync(destination)) {
+        fs.mkdirSync(currentDirectory, { recursive: true });
+        fs.copyFileSync(source, destination);
+      }
+    }
+  }
+}
 
 // Load environment variables from .env file
 // In production, .env is in resources folder (outside ASAR)
@@ -48,14 +77,129 @@ try {
   console.error('❌ Error loading .env:', error.message);
 }
 
+const { chatWithGLM, chatWithGLMStream } = require('./chat-service');
+
 // Window size constraints for auto-resize
 const MIN_WIDTH = 500;
 const MIN_HEIGHT = 56;
 const MAX_WIDTH = 520;
 const MAX_HEIGHT = 800;
+const MAX_CHAT_MESSAGE_BYTES = 20 * 1024;
+const MAX_PROFILE_BYTES = 5 * 1024 * 1024;
+const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_BACKEND_TOKEN_BYTES = 16 * 1024;
+const SUPPORTED_LANGUAGES = new Set(['en', 'hi', 'hinglish', 'pt', 'es', 'zh']);
+const DEVELOPMENT_BACKEND_URL = 'http://localhost:8080';
+const PRODUCTION_BACKEND_URL = 'https://2s24z27j-8080.inc1.devtunnels.ms';
+const BACKEND_HEADERS = { 'X-Tunnel-Skip-Anti-Phishing-Page': 'true' };
+
+function getDefaultBackendUrl() {
+  return process.env.SMARTYAI_BACKEND_URL || (app.isPackaged ? PRODUCTION_BACKEND_URL : DEVELOPMENT_BACKEND_URL);
+}
+
+function getConfiguredBackendUrl(value) {
+  return value || getDefaultBackendUrl();
+}
+
+function getBackendErrorMessage(error, fallback) {
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    return 'Backend did not respond. Check the backend URL and make sure the server is running.';
+  }
+  return error?.response?.data?.error?.message || error?.message || fallback;
+}
+
+function byteLength(value) {
+  return Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value ?? null));
+}
+
+function requireString(value, label, maxBytes) {
+  if (typeof value !== 'string' || !value.trim() || byteLength(value) > maxBytes) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return value;
+}
+
+function safeFilename(value) {
+  const filename = requireString(value, 'filename', 255);
+  if (path.basename(filename) !== filename || /[\0/\\]/.test(filename)) {
+    throw new Error('Invalid filename');
+  }
+  return filename;
+}
+
+function normalizeBackendUrl(value) {
+  const rawUrl = requireString(value, 'backend URL', 2048);
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid backend URL');
+  }
+  const localDevelopment = parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1';
+  if (parsedUrl.protocol !== 'https:' && !(localDevelopment && parsedUrl.protocol === 'http:')) {
+    throw new Error('Backend URL must use HTTPS');
+  }
+  if (parsedUrl.username || parsedUrl.password || parsedUrl.search || parsedUrl.hash) {
+    throw new Error('Backend URL must not contain credentials, query parameters, or fragments');
+  }
+  return parsedUrl.toString().replace(/\/$/, '');
+}
+
+function getBackendConnection() {
+  const configPath = path.join(app.getPath('userData'), 'backend.json');
+  const configuration = secureStorage.exists(configPath) ? secureStorage.readJson(configPath) : {};
+  const url = getConfiguredBackendUrl(configuration?.url);
+  const apiKey = configuration?.apiKey || configuration?.token || process.env.SMARTYAI_BACKEND_TOKEN;
+  if (!url || !apiKey) return null;
+  return {
+    root: normalizeBackendUrl(url).replace(/\/v1$/, ''),
+    apiKey: requireString(apiKey, 'API key', MAX_BACKEND_TOKEN_BYTES)
+  };
+}
+
+async function syncProfileContext(endpoint, payload) {
+  const connection = getBackendConnection();
+  if (!connection) return { status: 'not-configured' };
+  try {
+    const response = await axios.put(`${connection.root}${endpoint}`, payload, {
+      headers: { ...BACKEND_HEADERS, 'x-api-key': connection.apiKey },
+      timeout: 15000,
+      maxContentLength: MAX_PROFILE_BYTES,
+      maxBodyLength: MAX_PROFILE_BYTES
+    });
+    return { status: 'synced', syncedAt: response.data?.context?.updatedAt || new Date().toISOString() };
+  } catch (error) {
+    console.error('Profile context sync failed:', error.response?.data?.error?.message || error.message);
+    return { status: 'error', error: error.response?.data?.error?.message || error.message };
+  }
+}
+
+async function syncStoredProfileContext() {
+  const userDataPath = app.getPath('userData');
+  const profilePath = path.join(userDataPath, 'profile.json');
+  const jobDescriptionPath = path.join(userDataPath, 'job-description.txt');
+  const results = {};
+
+  if (secureStorage.exists(profilePath)) {
+    results.resume = await syncProfileContext('/api/profile/resume', {
+      data: secureStorage.readJson(profilePath),
+      source: 'smarty-ai-ten.vercel.app/api/resumeextract'
+    });
+  }
+
+  if (secureStorage.exists(jobDescriptionPath)) {
+    results.jobDescription = await syncProfileContext('/api/profile/job-description', {
+      jobDescription: secureStorage.readText(jobDescriptionPath)
+    });
+  }
+
+  return results;
+}
 
 const MEETING_SHORTCUTS = {
   'CommandOrControl+S': 'screenshot',
+  'CommandOrControl+Shift+\\': 'regenerate',
   'CommandOrControl+Shift+M': 'microphone',
   'CommandOrControl+Shift+A': 'system-audio',
   'CommandOrControl+Left': 'move-left',
@@ -66,74 +210,102 @@ const MEETING_SHORTCUTS = {
   'CommandOrControl+=': 'expand'
 };
 
-let whisperWorker = null;
-let whisperWorkerOutput = '';
-let whisperRequestId = 0;
-const whisperRequests = new Map();
+const pythonExecutableCache = new Map();
 
-function getPythonExecutable() {
+function getPythonExecutable(requiredModules = []) {
+  const cacheKey = requiredModules.join(',');
+  if (pythonExecutableCache.has(cacheKey)) return pythonExecutableCache.get(cacheKey);
+
+  const executableName = process.platform === 'win32' ? 'python.exe' : 'python3';
   const candidates = [
-    '/usr/bin/python3',
-    path.join(__dirname, '.venv', 'bin', 'python3')
+    process.env.SMARTYAI_PYTHON_PATH,
+    path.join(process.resourcesPath, 'python', executableName),
+    path.join(__dirname, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin', executableName),
+    process.platform === 'darwin' ? '/usr/bin/python3' : null,
+    ...(process.env.PATH || '').split(path.delimiter).map(directory => path.join(directory, executableName))
   ];
-  return candidates.find(candidate => fs.existsSync(candidate));
-}
+  const executable = candidates.filter(Boolean).find(candidate => {
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      if (requiredModules.length === 0) return true;
 
-function getWhisperWorker() {
-  if (whisperWorker && !whisperWorker.killed) return whisperWorker;
-
-  const pythonExecutable = getPythonExecutable();
-  if (!pythonExecutable) throw new Error('Python 3 was not found for Whisper transcription.');
-
-  const scriptPath = __dirname.includes('.asar')
-    ? __dirname.replace('.asar', '.asar.unpacked') + '/scripts/transcribe_worker.py'
-    : path.join(__dirname, 'scripts', 'transcribe_worker.py');
-
-  whisperWorker = spawn(pythonExecutable, [scriptPath], { stdio: ['pipe', 'pipe', 'pipe'] });
-  whisperWorker.stdout.on('data', (data) => {
-    whisperWorkerOutput += data.toString();
-    const lines = whisperWorkerOutput.split('\n');
-    whisperWorkerOutput = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const result = JSON.parse(line);
-        if (result.status === 'ready') {
-          console.log('✅ Whisper worker ready');
-          continue;
-        }
-        const request = whisperRequests.get(result.id);
-        if (request) {
-          whisperRequests.delete(result.id);
-          request.resolve(result);
-        }
-      } catch (error) {
-        console.error('❌ Invalid Whisper worker response:', line);
-      }
+      const importCheck = requiredModules.map(moduleName => `import ${moduleName}`).join(';');
+      const result = spawnSync(candidate, ['-c', importCheck], {
+        stdio: 'ignore',
+        timeout: 5000
+      });
+      return !result.error && result.status === 0;
+    } catch {
+      return false;
     }
   });
-  whisperWorker.stderr.on('data', data => console.error('Whisper:', data.toString().trim()));
-  whisperWorker.on('error', (error) => {
-    console.error('❌ Whisper worker error:', error.message);
-    for (const request of whisperRequests.values()) request.reject(error);
-    whisperRequests.clear();
-  });
-  whisperWorker.on('exit', (code) => {
-    whisperWorker = null;
-    const error = new Error(`Whisper worker exited (code ${code})`);
-    for (const request of whisperRequests.values()) request.reject(error);
-    whisperRequests.clear();
-  });
-  return whisperWorker;
+
+  pythonExecutableCache.set(cacheKey, executable || null);
+  return executable || null;
 }
 
-function transcribeWithWorker(tempFile, format, language) {
+function transcribeWithWhisper(tempFile, language) {
   return new Promise((resolve, reject) => {
-    const worker = getWhisperWorker();
-    const id = ++whisperRequestId;
-    whisperRequests.set(id, { resolve, reject });
-    worker.stdin.write(`${JSON.stringify({ id, path: tempFile, format, language })}\n`);
+    const executable = getBundledPath('native-whisper', 'whisper-cli');
+    const model = getBundledPath('native-whisper', 'ggml-tiny.bin');
+    const outputPrefix = `${tempFile}-transcript`;
+    const whisperLanguage = language === 'hinglish' ? 'auto' : language;
+    const whisperProcess = spawn(executable, [
+      '--model', model,
+      '--file', tempFile,
+      '--language', whisperLanguage,
+      '--output-txt',
+      '--output-file', outputPrefix,
+      '--no-prints',
+      '--no-timestamps'
+    ]);
+    let errorOutput = '';
+    whisperProcess.stderr.on('data', data => { errorOutput += data.toString(); });
+    whisperProcess.on('error', reject);
+    whisperProcess.on('close', code => {
+      const transcriptPath = `${outputPrefix}.txt`;
+      try {
+        if (code !== 0) throw new Error(errorOutput.trim() || `Whisper exited with code ${code}`);
+        const text = fs.readFileSync(transcriptPath, 'utf8').trim();
+        if (!text) throw new Error('No speech detected in the captured audio');
+        resolve({ success: true, text });
+      } catch (error) {
+        reject(error);
+      } finally {
+        fs.rmSync(transcriptPath, { force: true });
+      }
+    });
   });
+}
+
+function rawPcm48kToWav16k(buffer) {
+  const outputSampleCount = Math.floor(buffer.length / 6);
+  const pcm = Buffer.alloc(outputSampleCount * 2);
+  for (let outputIndex = 0; outputIndex < outputSampleCount; outputIndex++) {
+    const inputOffset = outputIndex * 6;
+    const averaged = Math.round((
+      buffer.readInt16LE(inputOffset) +
+      buffer.readInt16LE(inputOffset + 2) +
+      buffer.readInt16LE(inputOffset + 4)
+    ) / 3);
+    pcm.writeInt16LE(averaged, outputIndex * 2);
+  }
+
+  const wav = Buffer.alloc(44 + pcm.length);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + pcm.length, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(16000, 24);
+  wav.writeUInt32LE(32000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(pcm.length, 40);
+  pcm.copy(wav, 44);
+  return wav;
 }
 
 /**
@@ -148,6 +320,114 @@ if (process.platform === 'darwin') {
 const overlayWindows = new Map(); // Map<displayId, BrowserWindow>
 const focusIntervals = new Map(); // Map<displayId, intervalId>
 let systemAudioStopPromise = null;
+let capabilityManager = null;
+let platformNode = null;
+
+async function requestMicrophoneAccess() {
+  const status = systemPreferences.getMediaAccessStatus('microphone');
+  if (process.platform !== 'darwin') {
+    const granted = status !== 'denied' && status !== 'restricted';
+    return {
+      granted,
+      status,
+      platformManaged: true,
+      error: granted ? null : 'Enable microphone access in your operating system privacy settings'
+    };
+  }
+  if (status === 'granted') return { granted: true };
+  const granted = await systemPreferences.askForMediaAccess('microphone');
+  return { granted };
+}
+
+async function requestScreenCaptureAccess() {
+  if (process.platform !== 'darwin') return { granted: true, status: 'platform-managed' };
+  let status = systemPreferences.getMediaAccessStatus('screen');
+  if (status !== 'granted') {
+    try {
+      await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } });
+    } catch (error) {
+      console.warn('Screen capture permission request failed:', error.message);
+    }
+    status = systemPreferences.getMediaAccessStatus('screen');
+    if (status !== 'granted') {
+      await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    }
+  }
+  return { granted: status === 'granted', status };
+}
+
+function setupCapabilityManager() {
+  capabilityManager = new CapabilityManager(path.join(app.getPath('userData'), 'capabilities.enc'));
+  platformNode = createPlatformNode({ shell, captureDisplay });
+  capabilityManager.register('microphone.capture', async () => {
+    const result = await requestMicrophoneAccess();
+    if (!result.granted) throw new Error(result.error || 'Microphone permission was not granted');
+    return result;
+  });
+  capabilityManager.register('screen.capture', async () => {
+    const result = await requestScreenCaptureAccess();
+    if (!result.granted) throw new Error('Screen Recording permission was not granted');
+    return result;
+  });
+  capabilityManager.register('system.audio', async () => {
+    const status = getSystemAudioCapture().getStatus();
+    if (!status.available) throw new Error(status.reason);
+    return status;
+  });
+  for (const root of ['documents', 'desktop', 'downloads']) {
+    capabilityManager.register(`filesystem.search.${root}`, payload => platformNode.search({ ...payload, root }));
+    capabilityManager.register(`filesystem.read.${root}`, payload => platformNode.read({ ...payload, root }));
+    capabilityManager.register(`filesystem.write.${root}`, payload => platformNode.write({ ...payload, root }));
+    capabilityManager.register(`filesystem.move.${root}`, payload => platformNode.move({ ...payload, root }));
+    capabilityManager.register(`filesystem.rename.${root}`, payload => platformNode.rename({ ...payload, root }));
+    capabilityManager.register(`filesystem.reveal.${root}`, payload => platformNode.openInFileManager({ ...payload, root }));
+  }
+  capabilityManager.register('screen.capture.image', payload => platformNode.captureScreen(payload));
+  capabilityManager.register('application.launch', payload => platformNode.launchApp(payload));
+  capabilityManager.register('application.close', payload => platformNode.controlApp('close', payload?.applicationName));
+  capabilityManager.register('application.focus', payload => platformNode.controlApp('focus', payload?.applicationName));
+  capabilityManager.on('permission-required', operation => {
+    overlayWindows.forEach(win => {
+      if (!win.isDestroyed()) win.webContents.send('capability-permission-required', operation);
+    });
+  });
+}
+
+function isAllowedRendererUrl(url) {
+  const publicRoot = pathToFileURL(path.join(__dirname, 'public') + path.sep).href;
+  return typeof url === 'string' && url.startsWith(publicRoot);
+}
+
+function isTrustedWebContents(webContents) {
+  const win = BrowserWindow.fromWebContents(webContents);
+  return Boolean(win && overlayWindows.get(win.__smartyDisplayId) === win && isAllowedRendererUrl(webContents.getURL()));
+}
+
+function assertTrustedIpcEvent(event) {
+  const frameUrl = event.senderFrame?.url || event.sender.getURL();
+  if (!isTrustedWebContents(event.sender) || !isAllowedRendererUrl(frameUrl)) {
+    throw new Error('Blocked IPC request from an untrusted renderer');
+  }
+}
+
+const ipcMain = {
+  handle(channel, listener) {
+    rawIpcMain.handle(channel, (event, ...args) => {
+      assertTrustedIpcEvent(event);
+      return listener(event, ...args);
+    });
+  },
+  on(channel, listener) {
+    rawIpcMain.on(channel, (event, ...args) => {
+      try {
+        assertTrustedIpcEvent(event);
+        listener(event, ...args);
+      } catch (error) {
+        console.error(`Blocked ${channel}:`, error.message);
+      }
+    });
+  }
+};
 
 function stopActiveSystemAudio(reason) {
   if (systemAudioStopPromise) return systemAudioStopPromise;
@@ -215,10 +495,17 @@ function createOverlayWindow(display) {
     webPreferences: {
       nodeIntegration: false,        // Security: Disable Node.js integration
       contextIsolation: true,        // Security: Isolate JS contexts
+      sandbox: true,
       preload: path.join(__dirname, 'preload.js'),
       additionalArguments: [`displayId=${id}`] // Pass display ID to renderer
     }
   });
+
+  win.__smartyDisplayId = id;
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedRendererUrl(url)) event.preventDefault();
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   /**
    * Set the strongest always-on-top level
@@ -259,14 +546,24 @@ function createOverlayWindow(display) {
   checkOnboardingStatus().then(onboarded => {
     // CHECK: Resume exists?
     const profilePath = path.join(app.getPath('userData'), 'profile.json');
-    const hasResume = fs.existsSync(profilePath);
+    const hasResume = secureStorage.exists(profilePath);
+    let backendConfigured = false;
+    try {
+      backendConfigured = Boolean(getBackendConnection());
+    } catch (error) {
+      console.error('Error checking backend authentication:', error.message);
+    }
     
     console.log('📊 Onboarding status:', onboarded);
     console.log('📄 Resume uploaded:', hasResume);
+    console.log('🔐 Backend authenticated:', backendConfigured);
     
-    if (onboarded && hasResume) {
+    if (onboarded && hasResume && backendConfigured) {
       // Load main chat UI ONLY if resume exists
       win.loadFile(path.join(__dirname, 'public', 'index-stt-only.html'));
+    } else if (onboarded && hasResume) {
+      // Existing installs can retain onboarding/profile data without a backend token.
+      win.loadFile(path.join(__dirname, 'public', 'onboarding.html'), { query: { step: '5' } });
     } else {
       // Load UNIFIED SINGLE-WINDOW ONBOARDING FLOW
       // Permissions → Resume → Language → Job Description → Chat
@@ -485,8 +782,8 @@ function closeAllOverlayWindows() {
 async function checkOnboardingStatus() {
   try {
     const settingsPath = path.join(app.getPath('userData'), 'settings.json');
-    if (fs.existsSync(settingsPath)) {
-      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    if (secureStorage.exists(settingsPath)) {
+      const settings = secureStorage.readJson(settingsPath);
       return settings.onboarded === true;
     }
     return false;
@@ -557,7 +854,18 @@ function setupDisplayEventHandlers() {
  */
 function setupIPCHandlers() {
   // Register system audio capture IPC handlers
-  registerSystemAudioIPC();
+  registerSystemAudioIPC(assertTrustedIpcEvent);
+
+  ipcMain.handle('capability:request', async (event, capability, payload = null) => {
+    return capabilityManager.request({ source: 'desktop', capability, payload });
+  });
+
+  ipcMain.handle('capability:resolve', async (event, operationId, decision) => {
+    return capabilityManager.resolve(operationId, decision, 'desktop');
+  });
+
+  ipcMain.handle('capability:list', async () => capabilityManager.listOperations());
+  ipcMain.handle('capability:revoke', async (event, capability) => capabilityManager.revoke(capability));
 
   ipcMain.handle('get-privacy-status', () => ({
     requested: true,
@@ -615,16 +923,7 @@ function setupIPCHandlers() {
   // Request microphone permission
   ipcMain.handle('request-microphone-permission', async () => {
     try {
-      const status = systemPreferences.getMediaAccessStatus('microphone');
-      console.log('Microphone status:', status);
-      
-      if (status === 'granted') {
-        return { granted: true };
-      }
-      
-      // Request permission
-      const result = await systemPreferences.askForMediaAccess('microphone');
-      return { granted: result };
+      return await requestMicrophoneAccess();
     } catch (error) {
       console.error('Microphone permission error:', error);
       return { granted: false, error: error.message };
@@ -634,62 +933,22 @@ function setupIPCHandlers() {
   // Check microphone permission
   ipcMain.handle('check-microphone-permission', async () => {
     const status = systemPreferences.getMediaAccessStatus('microphone');
-    return { granted: status === 'granted' };
+    const granted = process.platform === 'darwin'
+      ? status === 'granted'
+      : status !== 'denied' && status !== 'restricted';
+    return { granted, status, platformManaged: process.platform !== 'darwin' };
   });
   
   // Check screen recording permission
   ipcMain.handle('check-screen-permission', async () => {
-    let status = systemPreferences.getMediaAccessStatus('screen');
-
-    if (status !== 'granted') {
-      try {
-        await desktopCapturer.getSources({
-          types: ['screen'],
-          thumbnailSize: { width: 1, height: 1 }
-        });
-      } catch (error) {
-        console.log('Screen Recording permission request:', error.message);
-      }
-
-      status = systemPreferences.getMediaAccessStatus('screen');
-      if (status !== 'granted') {
-        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
-      }
-    }
-
-    return { granted: status === 'granted', status };
+    return requestScreenCaptureAccess();
   });
   
   // Request system audio permission (Core Audio Tap)
   ipcMain.handle('request-system-audio-permission', async () => {
     try {
-      // Check macOS version first
-      const version = process.getSystemVersion();
-      const [major, minor] = version.split('.').map(Number);
-      
-      if (major < 14 || (major === 14 && minor < 4)) {
-        return { 
-          granted: false, 
-          error: 'System audio capture requires macOS 14.4 or later' 
-        };
-      }
-      
-      // Initialize system audio capture
-      const { getSystemAudioCapture } = require('./system-audio-capture');
-      const audioCapture = getSystemAudioCapture();
-      
-      // Check if system audio capture is available
-      const available = audioCapture.isAvailable();
-      if (!available) {
-        return { 
-          granted: false, 
-          error: 'Core Audio Tap not available. Ensure macOS 14.4+ and Swift installed.' 
-        };
-      }
-      
-      // System audio doesn't need explicit permission request
-      // Core Audio Tap will trigger system dialog when first used
-      return { granted: true };
+      const status = getSystemAudioCapture().getStatus();
+      return { granted: status.available, ...status, error: status.reason };
     } catch (error) {
       console.error('System audio permission error:', error);
       return { granted: false, error: error.message };
@@ -701,22 +960,24 @@ function setupIPCHandlers() {
     const micStatus = systemPreferences.getMediaAccessStatus('microphone');
     const screenStatus = systemPreferences.getMediaAccessStatus('screen');
     
-    const version = process.getSystemVersion();
-    const [major, minor] = version.split('.').map(Number);
-    const systemAudioSupported = major > 14 || (major === 14 && minor >= 4);
+    const audioStatus = getSystemAudioCapture().getStatus();
     
     return {
-      microphone: micStatus === 'granted',
-      screen: screenStatus === 'granted',
-      systemAudio: systemAudioSupported, // Can be checked when actually used
-      macosVersion: version,
-      systemAudioSupported
+      microphone: process.platform === 'darwin' ? micStatus === 'granted' : micStatus !== 'denied' && micStatus !== 'restricted',
+      screen: process.platform === 'darwin' ? screenStatus === 'granted' : true,
+      systemAudio: audioStatus.available,
+      platformVersion: process.getSystemVersion(),
+      systemAudioSupported: audioStatus.available,
+      systemAudioProvider: audioStatus.provider,
+      systemAudioReason: audioStatus.reason
     };
   });
   
   // Open System Settings for screen recording permission
   ipcMain.on('open-system-settings', () => {
-    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    if (process.platform === 'darwin') {
+      shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    }
   });
 
   /**
@@ -724,34 +985,128 @@ function setupIPCHandlers() {
    * Sends user message to GLM-5 and returns AI response
    * BLOCKS if no resume uploaded
    */
+  ipcMain.handle('backend:get-config', async () => {
+    try {
+      const configPath = path.join(app.getPath('userData'), 'backend.json');
+      const configuration = secureStorage.exists(configPath) ? secureStorage.readJson(configPath) : null;
+      const url = getConfiguredBackendUrl(configuration?.url);
+      const hasApiKey = Boolean(configuration?.apiKey || configuration?.token || process.env.SMARTYAI_BACKEND_TOKEN);
+      return {
+        success: true,
+        url,
+        hasApiKey,
+        configured: Boolean(url && hasApiKey)
+      };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('backend:save-config', async (event, data) => {
+    try {
+      if (!data || typeof data !== 'object') throw new Error('Invalid backend configuration');
+      const configPath = path.join(app.getPath('userData'), 'backend.json');
+      const existing = secureStorage.exists(configPath) ? secureStorage.readJson(configPath) : {};
+      const url = normalizeBackendUrl(data.url);
+      const apiKey = typeof data.apiKey === 'string' && data.apiKey.trim()
+        ? data.apiKey.trim()
+        : (typeof data.token === 'string' && data.token.trim() ? data.token.trim() : (existing?.apiKey || existing?.token));
+      requireString(apiKey, 'API key', MAX_BACKEND_TOKEN_BYTES);
+      const backendRoot = url.replace(/\/$/, '').replace(/\/v1$/, '');
+      const validation = await axios.get(`${backendRoot}/api/auth/me`, {
+        headers: { ...BACKEND_HEADERS, 'x-api-key': apiKey },
+        timeout: 10000
+      });
+      secureStorage.writeJson(configPath, { url, apiKey, token: apiKey, updatedAt: new Date().toISOString() });
+      const contextSync = await syncStoredProfileContext();
+      return { success: true, url, user: validation.data?.user, configured: true, contextSync };
+    } catch (error) {
+      console.error('Backend configuration error:', error.message);
+      return { success: false, error: getBackendErrorMessage(error, 'Backend configuration failed') };
+    }
+  });
+
+  ipcMain.handle('backend:auth', async (event, data) => {
+    try {
+      if (!data || typeof data !== 'object') throw new Error('Invalid authentication request');
+      const url = normalizeBackendUrl(data.url);
+      const mode = data.mode === 'register' ? 'register' : 'login';
+      const payload = mode === 'register'
+        ? { name: data.name, email: data.email, password: data.password }
+        : { email: data.email, password: data.password };
+      const backendRoot = url.replace(/\/$/, '').replace(/\/v1$/, '');
+      const result = await axios.post(`${backendRoot}/api/auth/${mode}`, payload, {
+        headers: BACKEND_HEADERS,
+        timeout: 10000
+      });
+      const apiKey = requireString(result.data?.apiKey, 'API key', MAX_BACKEND_TOKEN_BYTES);
+      const configPath = path.join(app.getPath('userData'), 'backend.json');
+      secureStorage.writeJson(configPath, {
+        url,
+        apiKey,
+        token: apiKey,
+        email: String(data.email).trim().toLowerCase(),
+        updatedAt: new Date().toISOString()
+      });
+      const contextSync = await syncStoredProfileContext();
+      return {
+        success: true,
+        url,
+        apiKey,
+        user: result.data.user,
+        configured: true,
+        contextSync
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: getBackendErrorMessage(error, 'Authentication failed')
+      };
+    }
+  });
+
   ipcMain.handle('glm-chat', async (event, data) => {
     try {
+      if (!data || typeof data !== 'object') throw new Error('Invalid chat request');
       const { message, conversationHistory, language } = data;
-      
-      // CHECK: Resume uploaded?
-      const profilePath = path.join(app.getPath('userData'), 'profile.json');
-      if (!fs.existsSync(profilePath)) {
-        console.error('❌ BLOCKED: No resume uploaded');
-        return { 
-          success: false, 
-          error: 'NO_RESUME',
-          message: 'Please upload your resume first to provide context for interview practice.'
-        };
+      requireString(message, 'message', MAX_CHAT_MESSAGE_BYTES);
+      if (!Array.isArray(conversationHistory) || conversationHistory.length > 100 || byteLength(conversationHistory) > 512 * 1024) {
+        throw new Error('Invalid conversation history');
       }
-      
-      console.log('📋 GLM Chat Handler:');
-      console.log('   User message:', message.substring(0, 100));
-      console.log('   History length:', conversationHistory ? conversationHistory.length : 0);
-      console.log('   Language:', language || 'en');
+      if (language !== undefined && !SUPPORTED_LANGUAGES.has(language)) throw new Error('Invalid language');
       
       const response = await chatWithGLM(message, conversationHistory, language);
-      
-      console.log('✅ GLM Response:', response.substring(0, 100));
-      
       return { success: true, response };
     } catch (error) {
       console.error('❌ GLM-5 chat error:', error.message);
       return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.on('glm-chat-stream', async (event, requestId, data) => {
+    const sendEvent = payload => {
+      if (!event.sender.isDestroyed()) event.sender.send('glm-chat-stream-event', { requestId, ...payload });
+    };
+    try {
+      requireString(requestId, 'requestId', 128);
+      if (!data || typeof data !== 'object') throw new Error('Invalid chat request');
+      const { message, conversationHistory, language } = data;
+      requireString(message, 'message', MAX_CHAT_MESSAGE_BYTES);
+      if (!Array.isArray(conversationHistory) || conversationHistory.length > 100 || byteLength(conversationHistory) > 512 * 1024) {
+        throw new Error('Invalid conversation history');
+      }
+      if (language !== undefined && !SUPPORTED_LANGUAGES.has(language)) throw new Error('Invalid language');
+
+      const response = await chatWithGLMStream(
+        message,
+        chunk => sendEvent({ type: 'chunk', chunk }),
+        conversationHistory,
+        language
+      );
+      sendEvent({ type: 'done', response });
+    } catch (error) {
+      console.error('GLM-5 stream error:', error.message);
+      sendEvent({ type: 'error', error: error.message });
     }
   });
 
@@ -789,8 +1144,8 @@ function setupIPCHandlers() {
   ipcMain.handle('check-onboarding', async () => {
     try {
       const settingsPath = path.join(app.getPath('userData'), 'settings.json');
-      if (fs.existsSync(settingsPath)) {
-        const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (secureStorage.exists(settingsPath)) {
+        const settings = secureStorage.readJson(settingsPath);
         return { onboarded: settings.onboarded || false };
       }
       return { onboarded: false };
@@ -803,10 +1158,17 @@ function setupIPCHandlers() {
   // Save profile data (from resume extraction)
   ipcMain.handle('save-profile', async (event, profileData) => {
     try {
+      if (!profileData || typeof profileData !== 'object' || byteLength(profileData) > MAX_PROFILE_BYTES) {
+        throw new Error('Invalid profile data');
+      }
       const profilePath = path.join(app.getPath('userData'), 'profile.json');
-      fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
+      secureStorage.writeJson(profilePath, profileData);
       console.log('✅ Profile saved to:', profilePath);
-      return { success: true };
+      const sync = await syncProfileContext('/api/profile/resume', {
+        data: profileData,
+        source: 'smarty-ai-ten.vercel.app/api/resumeextract'
+      });
+      return { success: true, sync };
     } catch (error) {
       console.error('Error saving profile:', error.message);
       return { success: false, error: error.message };
@@ -817,8 +1179,8 @@ function setupIPCHandlers() {
   ipcMain.handle('load-profile', async () => {
     try {
       const profilePath = path.join(app.getPath('userData'), 'profile.json');
-      if (fs.existsSync(profilePath)) {
-        const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      if (secureStorage.exists(profilePath)) {
+        const profile = secureStorage.readJson(profilePath);
         return { success: true, profile };
       }
       return { success: false, error: 'No profile found' };
@@ -831,10 +1193,12 @@ function setupIPCHandlers() {
   // Save job description
   ipcMain.handle('save-jd', async (event, jdText) => {
     try {
+      requireString(jdText, 'job description', 512 * 1024);
       const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
-      fs.writeFileSync(jdPath, jdText, 'utf8');
+      secureStorage.writeText(jdPath, jdText);
       console.log('✅ Job description saved to:', jdPath);
-      return { success: true };
+      const sync = await syncProfileContext('/api/profile/job-description', { jobDescription: jdText });
+      return { success: true, sync };
     } catch (error) {
       console.error('Error saving JD:', error.message);
       return { success: false, error: error.message };
@@ -845,8 +1209,8 @@ function setupIPCHandlers() {
   ipcMain.handle('load-jd', async () => {
     try {
       const jdPath = path.join(app.getPath('userData'), 'job-description.txt');
-      if (fs.existsSync(jdPath)) {
-        const jd = fs.readFileSync(jdPath, 'utf8');
+      if (secureStorage.exists(jdPath)) {
+        const jd = secureStorage.readText(jdPath);
         return { success: true, jd };
       }
       return { success: false, error: 'No job description found' };
@@ -859,9 +1223,12 @@ function setupIPCHandlers() {
   // Mark onboarding as complete
   ipcMain.handle('complete-onboarding', async () => {
     try {
+      if (!getBackendConnection()) {
+        return { success: false, error: 'Sign in to your SmartyAI subscription before starting.' };
+      }
       const settingsPath = path.join(app.getPath('userData'), 'settings.json');
       const settings = { onboarded: true, completedAt: new Date().toISOString() };
-      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf8');
+      secureStorage.writeJson(settingsPath, settings);
       console.log('✅ Onboarding completed');
       return { success: true };
     } catch (error) {
@@ -876,6 +1243,10 @@ function setupIPCHandlers() {
    */
   ipcMain.handle('upload-resume', async (event, uint8Array, filename) => {
     try {
+      filename = safeFilename(filename);
+      if (!(uint8Array instanceof Uint8Array) || uint8Array.byteLength > MAX_RESUME_BYTES) {
+        throw new Error('Invalid resume data');
+      }
       console.log('📄 Processing resume:', filename);
       
       // Convert Uint8Array to Buffer
@@ -916,14 +1287,18 @@ function setupIPCHandlers() {
           filename: filename,
           resumeText: response.data.text || response.data.resumeText || '',
           name: response.data.name || response.data.profile?.name || '',
-          profile: response.data.profile || response.data.data || {}
+          profile: response.data.profile || response.data.data || {},
+          extractionResponse: response.data
         };
         
-        fs.writeFileSync(profilePath, JSON.stringify(profileData, null, 2), 'utf8');
+        secureStorage.writeJson(profilePath, profileData);
         console.log('✅ Resume saved to:', profilePath);
-        console.log('📝 Extracted name:', profileData.name);
-        
-        return { success: true, name: profileData.name };
+        const sync = await syncProfileContext('/api/profile/resume', {
+          data: profileData,
+          source: 'smarty-ai-ten.vercel.app/api/resumeextract'
+        });
+
+        return { success: true, name: profileData.name, sync };
       } else {
         throw new Error(response.data?.error || 'Extraction failed');
       }
@@ -942,12 +1317,12 @@ function setupIPCHandlers() {
       let profile = null;
       let jobDescription = null;
       
-      if (fs.existsSync(profilePath)) {
-        profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
+      if (secureStorage.exists(profilePath)) {
+        profile = secureStorage.readJson(profilePath);
       }
       
-      if (fs.existsSync(jdPath)) {
-        jobDescription = fs.readFileSync(jdPath, 'utf8');
+      if (secureStorage.exists(jdPath)) {
+        jobDescription = secureStorage.readText(jdPath);
       }
       
       return { ok: true, profile, jobDescription };
@@ -1100,10 +1475,13 @@ except Exception as e:
 `;
       
       dictationActive = true;
-      
-      const { spawn } = require('child_process');
-      // Use full path for GUI app (no PATH inheritance)
-      sttProcess = spawn('/usr/bin/python3', ['-c', pythonScript], {
+      const pythonExecutable = getPythonExecutable(['sounddevice', 'vosk', 'numpy']);
+      if (!pythonExecutable) {
+        dictationActive = false;
+        return { success: false, error: 'Python 3 with sounddevice, vosk, and numpy is required for microphone transcription' };
+      }
+
+      sttProcess = spawn(pythonExecutable, ['-c', pythonScript], {
         stdio: ['ignore', 'pipe', 'pipe']
       });
       
@@ -1115,14 +1493,11 @@ except Exception as e:
             
             try {
               const message = JSON.parse(line);
-              console.log('🐍 Python:', message);
-              
               // Send ALL messages to renderer (including debug)
               event.sender.send('stt-status', message);
               
               // Also handle specific cases
               if (message.transcript) {
-                console.log('📝 Speech recognized:', message.transcript);
                 event.sender.send('stt-transcript', {
                   transcript: message.transcript,
                   isFinal: true
@@ -1158,10 +1533,7 @@ except Exception as e:
         sttProcess = null;
         event.sender.send('stt-status', { status: 'stopped' });
         
-        // If crashed immediately, log why
-        if (code !== 0 && chunk_count === 0) {
-          console.error('❌ Python STT crashed immediately - check stderr above');
-        }
+        if (code !== 0) console.error('❌ Python STT exited unexpectedly - check stderr above');
       });
       
       event.sender.send('stt-status', { status: 'listening' });
@@ -1200,9 +1572,11 @@ except Exception as e:
       console.log('📄 Extracting resume:', fileData?.name);
       
       // Validate fileData
-      if (!fileData || !fileData.buffer) {
+      if (!fileData || typeof fileData.buffer !== 'string' || byteLength(fileData.buffer) > MAX_RESUME_BYTES * 1.4) {
         throw new Error('Invalid file data received');
       }
+      fileData.name = safeFilename(fileData.name);
+      requireString(fileData.type, 'file type', 100);
       
       // Convert base64 buffer back to buffer
       const buffer = Buffer.from(fileData.buffer, 'base64');
@@ -1232,8 +1606,18 @@ except Exception as e:
       // Clean up temporary file
       fs.unlinkSync(tempFilePath);
 
+      if (!response.data || response.data.success === false) {
+        throw new Error(response.data?.error || 'Extraction failed');
+      }
+
+      const profilePath = path.join(app.getPath('userData'), 'profile.json');
+      secureStorage.writeJson(profilePath, response.data);
+      const sync = await syncProfileContext('/api/profile/resume', {
+        data: response.data,
+        source: 'smarty-ai-ten.vercel.app/api/resumeextract'
+      });
       console.log('✅ Resume extracted successfully');
-      return { ok: true, data: response.data };
+      return { ok: true, data: response.data, sync };
     } catch (error) {
       console.error('❌ Resume extraction failed:', error.message);
       const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
@@ -1245,69 +1629,45 @@ except Exception as e:
    * Screenshot OCR Handler
    * Captures screen and extracts text using Tesseract
    */
-  ipcMain.handle('capture-screenshot-ocr', async () => {
+  ipcMain.handle('capture-screenshot-ocr', async (event) => {
     return new Promise((resolve) => {
-      // Use improved OCR script with better error handling
-      const scriptPath = path.join(__dirname, 'scripts', 'screenshot_ocr_alt.py');
-      // Use full path for GUI app (no PATH inheritance)
-      const pythonProcess = spawn('/usr/bin/python3', [scriptPath]);
+      const helperPath = getBundledPath('native-ocr', 'vision_ocr');
+      const tempImagePath = path.join(os.tmpdir(), `smartyai-ocr-${Date.now()}-${process.pid}.png`);
+      const requestingWindow = BrowserWindow.fromWebContents(event.sender);
+      const displayId = requestingWindow?.__smartyDisplayId || screen.getPrimaryDisplay().id;
 
-      let output = '';
-      let errorOutput = '';
+      captureDisplay(displayId).then(imageData => {
+        const separatorIndex = imageData.indexOf(',');
+        if (separatorIndex < 0) throw new Error('Screenshot data is invalid');
+        fs.writeFileSync(tempImagePath, Buffer.from(imageData.slice(separatorIndex + 1), 'base64'));
 
-      pythonProcess.stdout.on('data', (data) => {
-        output += data.toString();
-      });
+        const ocrProcess = spawn(helperPath, [tempImagePath]);
+        let output = '';
+        let errorOutput = '';
 
-      pythonProcess.stderr.on('data', (data) => {
-        errorOutput += data.toString();
-        console.log('📝 OCR stderr:', data.toString());
-      });
-
-      pythonProcess.on('close', (code) => {
-        console.log(`📸 OCR script exited with code ${code}`);
-        console.log(`📝 OCR output length: ${output.length} characters`);
-        console.log(`📝 OCR raw output: "${output.substring(0, 200)}"`);
-        
-        if (code !== 0) {
-          console.error('❌ OCR failed:', errorOutput);
-          
-          // Check if it's a tesseract installation issue
-          if (errorOutput.includes('tesseract is not installed') || 
-              errorOutput.includes('not found') ||
-              errorOutput.includes('TesseractNotFoundError')) {
-            resolve({ 
-              success: false, 
-              error: 'Tesseract OCR not installed. Run: brew install tesseract\nOr see: TESSERACT_FIX_NOW.md'
-            });
-          } else {
-            resolve({ success: false, error: errorOutput || 'Python script failed' });
-          }
-          return;
-        }
-        
-        try {
-          const result = JSON.parse(output);
-          console.log('✅ OCR result:', JSON.stringify(result).substring(0, 200));
-          if (result.text) {
-            console.log('✅ OCR extracted text:', result.text.substring(0, 100) + '...');
-          } else {
-            console.log('⚠️ OCR found no text in screenshot');
-          }
-          resolve(result);
-        } catch (e) {
-          console.error('❌ Failed to parse OCR output:', output);
-          resolve({ success: false, error: 'Failed to parse OCR output: ' + output });
-        }
-      });
-
-      // Handle spawn errors
-      pythonProcess.on('error', (err) => {
-        console.error('❌ Failed to start OCR process:', err);
-        resolve({ 
-          success: false, 
-          error: 'Failed to start OCR. Make sure Python 3 is installed.' 
+        ocrProcess.stdout.on('data', data => { output += data.toString(); });
+        ocrProcess.stderr.on('data', data => { errorOutput += data.toString(); });
+        ocrProcess.on('error', error => {
+          fs.rmSync(tempImagePath, { force: true });
+          resolve({ success: false, error: `Failed to start Vision OCR: ${error.message}` });
         });
+        ocrProcess.on('close', code => {
+          fs.rmSync(tempImagePath, { force: true });
+          try {
+            const result = JSON.parse(output);
+            if (code !== 0 && result.success !== false) {
+              resolve({ success: false, error: errorOutput || `Vision OCR exited with code ${code}` });
+              return;
+            }
+            if (result.text) console.log('✅ Vision OCR extracted text');
+            resolve(result);
+          } catch {
+            resolve({ success: false, error: errorOutput || output || `Vision OCR exited with code ${code}` });
+          }
+        });
+      }).catch(error => {
+        fs.rmSync(tempImagePath, { force: true });
+        resolve({ success: false, error: error.message });
       });
     });
   });
@@ -1320,30 +1680,17 @@ except Exception as e:
   ipcMain.handle('transcribe-audio', (event, audioBuffer, language = 'en') => {
     return new Promise((resolve) => {
       const buffer = Buffer.from(audioBuffer);
-      const tempPath = path.join(os.tmpdir(), `recording-${Date.now()}`);
-      
-      // Detect audio format
-      let tempFile;
-      
-      // Check for webm magic number (^(4A) 1A 45 DF A3)
-      const isWebm = buffer.length > 4 && 
-                      buffer[0] === 0x1A && 
-                      buffer[1] === 0x45 && 
-                      buffer[2] === 0xDF && 
-                      buffer[3] === 0xA3;
-      
-      if (isWebm) {
-        tempFile = `${tempPath}.webm`;
-        console.log('🎵 Transcribing WebM audio with warmed Whisper worker');
-      } else {
-        tempFile = `${tempPath}.raw`;
-        console.log('🎵 Transcribing raw system audio with warmed Whisper worker');
+      if (buffer.length === 0 || buffer.length > MAX_AUDIO_BYTES || !SUPPORTED_LANGUAGES.has(language)) {
+        resolve({ success: false, error: 'Invalid transcription request' });
+        return;
       }
-      
-      fs.writeFileSync(tempFile, buffer);
-      transcribeWithWorker(tempFile, isWebm ? 'webm' : 'raw', language)
+      const isWav = buffer.length > 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE';
+      const tempFile = path.join(os.tmpdir(), `recording-${Date.now()}-${process.pid}.wav`);
+      fs.writeFileSync(tempFile, isWav ? buffer : rawPcm48kToWav16k(buffer));
+      console.log(`🎵 Transcribing ${isWav ? 'microphone' : 'system'} audio with bundled Whisper`);
+      transcribeWithWhisper(tempFile, language)
         .then((result) => {
-          console.log('✅ Whisper transcribed:', result.text?.substring(0, 100));
+          console.log('✅ Whisper transcription completed');
           resolve(result);
         })
         .catch((error) => {
@@ -1428,38 +1775,15 @@ async function ensureScreenRecordingPermission() {
 
 // Create windows when Electron is ready
 app.whenReady().then(async () => {
-  // Load Whisper in parallel with startup checks so the first transcription is fast.
-  try {
-    getWhisperWorker();
-  } catch (error) {
-    console.error('❌ Could not warm Whisper:', error.message);
-  }
+  importLegacyUserData();
+  setupCapabilityManager();
 
-  // Test GLM-5 connection on startup
-  console.log('\\n========================================');
-  console.log('🤖 Testing GLM-5 Connection...');
-  console.log('========================================');
-  
-  const glmConnected = await testConnection();
-  
-  if (glmConnected) {
-    console.log('✅ GLM-5 Connected Successfully!');
-  } else {
-    console.log('⚠️  GLM-5 connection failed - chat will use fallback responses');
-  }
-  console.log('========================================\\n');
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const mediaTypes = details.mediaTypes || [];
+    const audioOnly = permission === 'media' && mediaTypes.length > 0 && mediaTypes.every(type => type === 'audio');
+    callback(isTrustedWebContents(webContents) && audioOnly);
+  });
 
-  // Check Screen Recording permission FIRST (macOS Sonoma+)
-  const hasPermission = await ensureScreenRecordingPermission();
-  
-  if (!hasPermission) {
-    console.log('----------------------------------------');
-    console.log('ACTION REQUIRED:');
-    console.log('1. Grant Screen Recording permission');
-    console.log('2. Restart this app');
-    console.log('----------------------------------------');
-  }
-  
   // Setup display event handlers first
   setupDisplayEventHandlers();
   
@@ -1468,6 +1792,12 @@ app.whenReady().then(async () => {
     setupIPCHandlers();
     app.ipcHandlersSetup = true;
   }
+
+  void syncStoredProfileContext()
+    .then(results => {
+      if (Object.keys(results).length > 0) console.log('Profile context startup sync:', results);
+    })
+    .catch(error => console.error('Profile context startup sync failed:', error.message));
 
   // Create overlay windows for all existing displays
   createOverlaysForAllDisplays();
@@ -1499,7 +1829,6 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   globalShortcut.unregisterAll();
   stopActiveSystemAudio('application quitting').finally(() => {
-    if (whisperWorker) whisperWorker.kill();
     quitAfterAudioCleanup = true;
     closeAllOverlayWindows();
     app.quit();

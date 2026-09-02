@@ -1,0 +1,166 @@
+{
+  "constitution": {
+    "metadata": {
+      "title": "ARCHITECTURE CONSTITUTION v1.0",
+      "date": "2026-06-27",
+      "status": "FROZEN",
+      "classification": "Layer 1 - Architectural Invariants",
+      "repository": "bhavishyaPublisher",
+      "version": "1.0.0"
+    },
+    "fundamentalPrinciple": "The governance system must always be smaller than the thing it governs.",
+    "constitutionalTest": {
+      "rule": "A rule belongs in this document only if removing it would allow two competent engineers to independently build incompatible implementations.",
+      "appliedAt": [
+        "Admission: Before any new article is added",
+        "Review: Every 60 days for all articles",
+        "Archival: Before moving any rule to implementation guidance"
+      ]
+    },
+    "preamble": {
+      "purpose": "Separate architectural invariants from implementation details to enable stable evolution.",
+      "sizeConstraint": "If the constitution grows larger than the implementation it governs, the architecture has failed. Good governance is minimal governance."
+    },
+    "articles": {
+      "article-I": {
+        "title": "Command-Event Separation",
+        "architecturalRole": "FOUNDATIONAL",
+        "immune": true,
+        "sections": {
+          "§1.1": {
+            "title": "Commands (Requests for State Change)",
+            "principle": "Commands represent INTENT. They are requests, not facts. They may be rejected, validated, or transformed.",
+            "examples": [
+              "DEPLOY_AGENT",
+              "APPROVE_GOVERNANCE",
+              "REPLAY_DEPLOYMENT",
+              "RETRY_EMBEDDING",
+              "UPDATE_PRICING"
+            ]
+          },
+          "§1.2": {
+            "title": "Events (Immutable Facts)",
+            "principle": "Events represent WHAT HAPPENED. They are facts, not requests. They cannot be rejected or modified.",
+            "examples": [
+              "AGENT_CREATED",
+              "CAPABILITIES_REGISTERED",
+              "EMBEDDINGS_GENERATED",
+              "AGENT_HEALTH_DEGRADED"
+            ]
+          }
+        }
+      },
+      "article-II": {
+        "title": "Durable Facts",
+        "architecturalRole": "SAFETY",
+        "immune": false,
+        "principle": "Event names MUST use past tense. Events are facts that happened, not actions being requested.",
+        "examples": {
+          "valid": [
+            "EMBEDDINGS_GENERATED",
+            "AGENT_REGISTERED",
+            "HEALTH_DEGRADED"
+          ],
+          "invalid": [
+            "GENERATE_EMBEDDINGS",
+            "REGISTER_AGENT",
+            "DEGRADE_HEALTH"
+          ]
+        }
+      },
+      "article-III": {
+        "title": "Atomic Persistence",
+        "architecturalRole": "FOUNDATIONAL",
+        "immune": true,
+        "principle": "Event publication MUST be atomic with state persistence. Partial states must never exist.",
+        "implementation": "Outbox Pattern - Events stored in same transaction as state changes.",
+        "invariant": "If the database committed, the event was published. If the event was published, the database committed."
+      },
+      "article-X": {
+        "title": "Idempotent Consumers",
+        "architecturalRole": "FOUNDATIONAL",
+        "immune": true,
+        "principle": "Every subscriber MUST be idempotent. Processing same eventId twice = same result.",
+        "implementation": {
+          "step1": "IDEMPOTENCY CHECK: Query processing log by eventId",
+          "step2": "If COMPLETED → Return early",
+          "step3": "If not processed → Lock and process",
+          "step4": "Mark COMPLETED after success"
+        }
+      },
+      "article-XII": {
+        "title": "Constitutional Pruning",
+        "architecturalRole": "EVOLUTION",
+        "immune": true,
+        "sections": {
+          "§12.1": {
+            "title": "Purpose",
+            "principle": "The constitution must become smaller over time."
+          },
+          "§12.2": {
+            "title": "Constitutional Test",
+            "test": "If this article were removed today, could two competent engineers independently build incompatible implementations?",
+            "outcomes": {
+              "YES": "Constitutional (prevents architectural divergence)",
+              "NO": "Implementation Guide (belongs elsewhere)"
+            }
+          },
+          "§12.3": {
+            "title": "Three Types of Constitutional Evidence",
+            "types": {
+              "lastVerified": {
+                "definition": "Runtime or structural test proved the invariant still holds",
+                "example": "Concurrent idempotency test PASSED: Article X verified under race conditions"
+              },
+              "lastConstrainedDecision": {
+                "definition": "Architecture review referenced this rule to constrain design",
+                "example": "Rejected synchronous event emission. Reason: Violates Article III."
+              },
+              "lastReviewed": {
+                "definition": "Humans revisited the article and answered review questions",
+                "example": "2026-08-26: Architecture board reviewed Article III. Decision: KEEP."
+              }
+            }
+          },
+          "§12.4": {
+            "title": "Architectural Roles",
+            "roles": {
+              "FOUNDATIONAL": "Platform would fail without this (Articles I, III, X)",
+              "BOUNDARY": "Separates contexts or responsibilities (Article IX)",
+              "EVOLUTION": "Enables controlled change (Article VI, XII)",
+              "SAFETY": "Prevents specific failure modes (Article II, VII)"
+            },
+            "principle": "Frequency ≠ Importance. A foundational rule that prevents disaster once is more constitutional than a boundary rule referenced daily."
+          },
+          "§12.5": {
+            "title": "Review Cycle",
+            "reviewCycleDays": 60,
+            "reviewQuestions": [
+              "Is this still preventing incompatible implementations?",
+              "Is another article already implying this?",
+              "Has this become obvious implementation guidance?",
+              "Is this duplicated elsewhere?"
+            ],
+            "principle": "The clock triggers the review. The clock never triggers archival."
+          },
+          "§12.9": {
+            "title": "Size Constraint",
+            "principle": "The governance system must always be smaller than the thing it governs.",
+            "measurements": [
+              "Lines of constitutional text < Lines of implementation code",
+              "Number of architects < Number of engineers",
+              "Time spent on governance < Time spent on development"
+            ],
+            "whenViolated": "Immediate architecture review required. Consider splitting the system or simplifying the constitution."
+          }
+        }
+      }
+    },
+    "immutableCore": [
+      "Article I: Command-Event Separation",
+      "Article III: Event Atomicity",
+      "Article X: Idempotent Consumers",
+      "Article XII: Constitutional Evolution"
+    ]
+  }
+}

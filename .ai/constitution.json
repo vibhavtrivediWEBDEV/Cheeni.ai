@@ -1,0 +1,230 @@
+{
+  "mission": "Create a curated marketplace of high-quality, specialized AI agents",
+  "governance_status": {
+    "verification_level": 4,
+    "status": "RUNTIME_VERIFIED",
+    "verified_on": "2025-01-11",
+    "runtime_evidence": {
+      "policy_engine": "4 rules registered",
+      "event_flow": "BusinessEvent → EventPublisher → GovernanceSubscriber → PolicyEngine → GovernanceDecision → Persistence → ActionDispatcher",
+      "components_verified": [
+        "PolicyEngine",
+        "GovernanceSubscriber", 
+        "ActionDispatcher",
+        "NotificationService",
+        "AuditService",
+        "GovernanceRecoveryService"
+      ],
+      "database_persistence": "governance_executions table"
+    }
+  },
+  "principles": {
+    "quality_over_quantity": {
+      "requirement": "Every agent must solve a real problem",
+      "validation": "Agents must pass validation tests",
+      "standard": "Verified agents only (no unlisted agents)"
+    },
+    "transparent_pricing": {
+      "public_pricing": "All pricing is public",
+      "no_hidden_fees": true,
+      "clear_usage_metrics": true
+    },
+    "publisher_success": {
+      "revenue_share": {
+        "standard_tier": {
+          "publisher": 85,
+          "platform": 15
+        },
+        "verified_tier": {
+          "publisher": 90,
+          "platform": 10
+        }
+      },
+      "settlement": "weekly",
+      "analytics": "real-time"
+    }
+  },
+  "agent_categories": {
+    "dynamic": true,
+    "philosophy": "Categories evolve with market demand and publisher innovation",
+    "priority_launch_categories": [
+      {
+        "name": "GST & Tax",
+        "capabilities": ["gst-filing", "tax-planning", "compliance"],
+        "market": "India-first",
+        "priority": "high"
+      },
+      {
+        "name": "Legal",
+        "capabilities": ["contract-review", "legal-research", "compliance"],
+        "market": "India-first",
+        "priority": "high"
+      },
+      {
+        "name": "Accounting",
+        "capabilities": ["bookkeeping", "invoicing", "financial-reports"],
+        "market": "India-first",
+        "priority": "high"
+      },
+      {
+        "name": "DevOps",
+        "capabilities": ["kubernetes", "terraform", "monitoring"],
+        "market": "Global",
+        "priority": "medium"
+      }
+    ],
+    "secondary_categories": [
+      {
+        "name": "Security",
+        "capabilities": ["audit", "penetration-testing", "compliance"],
+        "priority": "medium"
+      },
+      {
+        "name": "Data",
+        "capabilities": ["analytics", "visualization", "ml"],
+        "priority": "medium"
+      },
+      {
+        "name": "Backend",
+        "capabilities": ["api-optimization", "database-tuning"],
+        "priority": "medium"
+      },
+      {
+        "name": "Content",
+        "capabilities": ["writing", "seo", "marketing"],
+        "priority": "low"
+      }
+    ],
+    "category_lifecycle": {
+      "creation": "Publisher-driven (no approval needed for standard categories)",
+      "verification": "Market adoption determines persistence",
+      "merging": "Automatic when categories overlap significantly",
+      "deprecation": "When unused for 90+ days"
+    },
+    "category_registry": {
+      "storage": "Database table: capability_categories",
+      "schema": {
+        "id": "UUID",
+        "domain": "VARCHAR",
+        "category": "VARCHAR",
+        "created_by": "publisher_id",
+        "created_at": "TIMESTAMP",
+        "usage_count": "INTEGER",
+        "status": "ENUM (active, deprecated)"
+      },
+      "indexing": [
+        "(domain, category) UNIQUE",
+        "usage_count DESC",
+        "created_at DESC"
+      ]
+    }
+  },
+  "publisher_tiers": {
+    "verified": {
+      "requirements": ["Manual vetting required", "Contact support@bhavishya.com"],
+      "benefits": ["Higher visibility in marketplace", "90% revenue share"]
+    },
+    "standard": {
+      "requirements": ["Self-service registration"],
+      "limitations": ["Limited to 5 agents"],
+      "revenue_share": 85
+    }
+  },
+  "pricing_models": {
+    "per_call": {
+      "description": "Fixed price per request",
+      "range": "$0.01 - $10.00",
+      "best_for": "Well-defined tasks with consistent complexity"
+    },
+    "per_token": {
+      "description": "Usage-based pricing",
+      "range": "$0.0001 - $0.01 per 1K tokens",
+      "best_for": "Variable-length tasks"
+    },
+    "subscription": {
+      "description": "Monthly access",
+      "range": "$1 - $100/month",
+      "best_for": "Recurring tasks"
+    }
+  },
+  "quality_standards": {
+    "technical": [
+      "Health check endpoint (HTTP 200)",
+      "Response time < 30s (95th percentile)",
+      "Success rate > 95%",
+      "Clear API documentation"
+    ],
+    "documentation": [
+      "Agent name and description",
+      "Capability list (searchable)",
+      "Usage examples",
+      "Pricing information",
+      "Terms of service"
+    ]
+  },
+  "validation_tests": {
+    "health_check": {
+      "endpoint": "GET {endpoint}/health",
+      "expected": "HTTP 200 within 5s"
+    },
+    "capability_test": {
+      "endpoint": "POST {endpoint}/execute",
+      "body": {
+        "query": "test",
+        "context": {}
+      },
+      "expected": "Valid JSON within 30s"
+    },
+    "security_audit": [
+      "API key not logged",
+      "HTTPS only",
+      "No PII in responses"
+    ]
+  },
+  "anti_patterns": [
+    "Agents that log user data without consent",
+    "Agents that make unauthorized external calls",
+    "Agents that violate platform policies",
+    "Pricing manipulation (bait and switch)",
+    "Fake reviews or ratings"
+  ],
+  "settlement_schedule": {
+    "frequency": "Weekly (every Monday)",
+    "minimum_payout": "$10 USD",
+    "method": "Stripe Connect",
+    "currency": "USD"
+  },
+  "agent_lifecycle": {
+    "active": {
+      "listed": true,
+      "accepting_requests": true,
+      "generating_revenue": true
+    },
+    "paused": {
+      "temporarily_unavailable": true,
+      "publisher_can_reactivate": true,
+      "existing_subscriptions_honored": true
+    },
+    "deprecated": {
+      "no_longer_supported": true,
+      "sunset_period": "30 days",
+      "users_migrated": true
+    },
+    "suspended": {
+      "quality_issues": true,
+      "manual_review_required": true,
+      "publisher_notified": true
+    }
+  },
+  "success_metrics": {
+    "call_success_rate": "> 95%",
+    "avg_response_time": "< 10s",
+    "user_rating": "> 4.0 stars",
+    "weekly_revenue": "> $100 (for top agents)"
+  },
+  "contact": {
+    "email": "support@bhavishya.com",
+    "docs": "https://bhavishya.com/docs",
+    "discord": "https://discord.gg/bhavishya"
+  }
+}

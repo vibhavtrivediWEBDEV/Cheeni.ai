@@ -1,0 +1,172 @@
+{
+  "frontend_architecture": {
+    "framework": "Vanilla JavaScript (Phase 1)",
+    "future": "React/Vue.js for phase 2",
+    "bundling": "None initially, Vite later",
+    "styling": "CSS-in-JS or Tailwind CSS"
+  },
+  "file_structure": {
+    "/": {
+      "index.html": "Main entry point - landing page",
+      "styles.css": "Global styles, components, responsive design",
+      "app.js": "Main application logic, event handlers",
+      "components/": "Future: Modular UI components"
+    }
+  },
+  "state_management": {
+    "approach": "Simple global object",
+    "implementation": {
+      "currentUser": null,
+      "selectedAgent": null,
+      "dailyBudget": 1000,
+      "taskHistory": []
+    },
+    "storage": "localStorage for persistence",
+    "future": "IndexedDB for larger datasets"
+  },
+  "api_integration": {
+    "endpoints": {
+      "search_agents": {
+        "method": "POST",
+        "path": "/api/agents/search",
+        "body": "query, user_context",
+        "response": "agents, confidence_scores"
+      },
+      "create_task": {
+        "method": "POST",
+        "path": "/api/tasks",
+        "body": "agent_id, task_description, budget",
+        "response": "task_id, estimated_completion"
+      },
+      "task_status": {
+        "method": "GET",
+        "path": "/api/tasks/:id",
+        "response": "status, progress, results"
+      },
+      "user_preferences": {
+        "method": "GET/PUT",
+        "path": "/api/users/preferences",
+        "response": "preferred_agents, budget_limits"
+      }
+    },
+    "error_handling": {
+      "strategy": "Graceful degradation",
+      "fallbacks": {
+        "network_error": "Show cached data",
+        "api_down": "Retry with exponential backoff",
+        "invalid_data": "Show user-friendly error message"
+      }
+    }
+  },
+  "event_handling": {
+    "search": {
+      "trigger": "Enter key or button click",
+      "debounce": "300ms",
+      "action": "API call → Update results → Show modal"
+    },
+    "category_click": {
+      "trigger": "Click on category card",
+      "action": "Pre-fill search, no API call"
+    },
+    "budget_approval": {
+      "trigger": "Approve button click",
+      "action": "Create task → Close modal → Show progress"
+    },
+    "modal_close": {
+      "trigger": "Escape key, click outside, X button",
+      "action": "Close modal, reset state"
+    }
+  },
+  "animation_library": {
+    "current": "CSS transitions",
+    "philosophy": "Minimal, performant animations",
+    "use_cases": [
+      "Modal fade-in/fade-out",
+      "Card hover effects",
+      "Progress bar updates",
+      "Button micro-interactions"
+    ],
+    "avoid": [
+      "Heavy animations",
+      "Jarring transitions",
+      "Motion that distracts from task"
+    ]
+  },
+  "responsive_breakpoints": {
+    "mobile": "480px",
+    "tablet": "768px",
+    "desktop": "968px",
+    "large": "1200px",
+    "strategy": "Mobile-first design"
+  },
+  "performance_optimization": {
+    "images": {
+      "format": "WebP with fallbacks",
+      "lazy_loading": true,
+      "compression": "80% quality"
+    },
+    "fonts": {
+      "strategy": "System fonts for speed",
+      "fallbacks": "-apple-system, BlinkMacSystemFont, sans-serif"
+    },
+    "css": {
+      "strategy": "Minimal initial CSS",
+      "critical_css": "Inline above-the-fold",
+      "unused_css": "Purge in production"
+    },
+    "javascript": {
+      "strategy": "Defer non-critical scripts",
+      "bundle_size": "< 50KB initial"
+    }
+  },
+  "accessibility_features": {
+    "semantic_html": {
+      "headings": "Hierarchical (h1 → h6)",
+      "landmarks": "header, main, nav, footer",
+      "buttons": "Clear labels, not just icons"
+    },
+    "keyboard_navigation": {
+      "tab_order": "Logical flow",
+      "focus_visibility": "Clear focus states",
+      "shortcuts": "Enter (submit), Escape (close)"
+    },
+    "screen_reader": {
+      "aria_labels": "All interactive elements",
+      "aria_live": "Dynamic content regions",
+      "role": "Proper ARIA roles"
+    },
+    "visual": {
+      "color_contrast": "WCAG AA (4.5:1)",
+      "font_scale": "Zoomable up to 200%",
+      "motion": "Respect prefers-reduced-motion"
+    }
+  },
+  "testing_strategy": {
+    "unit_tests": {
+      "framework": "Jest",
+      "coverage": "> 80%",
+      "targets": ["form validation", "state management", "API calls"]
+    },
+    "integration_tests": {
+      "framework": "Cypress",
+      "scenarios": [
+        "Complete task flow",
+        "Budget approval",
+        "Error handling"
+      ]
+    },
+    "visual_regression": {
+      "tool": "Percy or Chromatic",
+      "frequency": "On every PR"
+    }
+  },
+  "deployment": {
+    "cdn": "Cloud CDN for static assets",
+    "caching": {
+      "static": "1 year (immutable)",
+      "dynamic": "5 minutes"
+    },
+    "compression": "Gzip/Brotli",
+    "https": "Enforced"
+  }
+}

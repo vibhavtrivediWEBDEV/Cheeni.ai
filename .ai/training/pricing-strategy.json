@@ -1,0 +1,134 @@
+{
+  "pricing_models": [
+    {
+      "name": "per_call",
+      "description": "Fixed price per request",
+      "examples": {
+        "gst_registration": "$0.50",
+        "contract_review": "$2.00",
+        "security_audit": "$10.00"
+      },
+      "pros": ["Simple to understand", "Predictable costs for users", "Easy to calculate revenue"],
+      "cons": ["Doesn't account for complexity variation", "May undercharge for complex cases"],
+      "best_for": "Well-defined tasks with consistent complexity"
+    },
+    {
+      "name": "per_token",
+      "description": "Usage-based pricing",
+      "examples": {
+        "content_writing": "$0.002 per token",
+        "code_generation": "$0.005 per token",
+        "data_analysis": "$0.001 per token"
+      },
+      "pros": ["Fair pricing (pay for what you use)", "Scalable revenue", "Works for variable output length"],
+      "cons": ["Harder to predict costs", "Requires token counting", "Users may feel uncertain"],
+      "best_for": "Variable-length tasks (content generation, analysis)"
+    },
+    {
+      "name": "subscription",
+      "description": "Monthly access",
+      "examples": {
+        "bookkeeping_assistant": "$20/month",
+        "legal_advisor": "$50/month",
+        "devops_monitoring": "$100/month"
+      },
+      "pros": ["Predictable revenue stream", "Lower churn", "Higher lifetime value"],
+      "cons": ["Usage caps needed", "Requires subscription management", "Higher barrier to entry"],
+      "best_for": "Recurring tasks (daily operations)"
+    }
+  ],
+  "guidelines": {
+    "research_market_rates": {
+      "step_1": "Check competitors: What do others charge?",
+      "step_2": "Calculate costs: Your infrastructure + API costs",
+      "step_3": "Add margin: Target 70-80% gross margin",
+      "step_4": "Test and iterate: Start lower, raise as demand grows"
+    },
+    "example_calculation": {
+      "agent": "GST Filing Agent",
+      "costs": {
+        "cloud_function": "$0.01",
+        "api_calls": "$0.05",
+        "database_operations": "$0.01",
+        "total_cost": "$0.07 per call"
+      },
+      "target_margin": "85%",
+      "formula": "Price = Cost / (1 - Margin) = $0.07 / (1 - 0.85) = $0.47",
+      "final_price": "$0.50 per call (rounded)"
+    }
+  },
+  "competitive_positioning": [
+    {
+      "strategy": "low_cost",
+      "price_position": "20-30% below market",
+      "target": "Price-sensitive users",
+      "focus": "Efficiency"
+    },
+    {
+      "strategy": "premium",
+      "price_position": "20-50% above market",
+      "target": "Enterprise users",
+      "focus": "Quality and speed"
+    },
+    {
+      "strategy": "platform",
+      "price_position": "Match market rates",
+      "target": "Mainstream users",
+      "focus": "Reliability"
+    }
+  ],
+  "experiments": {
+    "ab_testing": {
+      "group_a": {"price": "$0.50 per call", "role": "control"},
+      "group_b": {"price": "$0.75 per call", "role": "test"},
+      "metrics": ["Conversion rate", "Revenue per user", "Churn rate"]
+    },
+    "free_tier": {
+      "features": ["10 calls per month", "Basic capabilities", "No SLA"],
+      "purpose": ["Let users try before buy", "Reduce friction", "Build user base"]
+    }
+  },
+  "revenue_optimization": {
+    "upselling": {
+      "basic": {"price": "$0.50 per call", "features": ["Standard response time"]},
+      "premium": {
+        "price": "$0.75 per call (+50%)",
+        "features": ["Faster response (priority queue)", "Higher accuracy model", "Extended support"]
+      }
+    },
+    "volume_discounts": [
+      {"range": "1-100 calls/month", "price": "$0.50 per call"},
+      {"range": "100-500 calls/month", "price": "$0.40 per call", "discount": "20% off"},
+      {"range": "500+ calls/month", "price": "$0.30 per call", "discount": "40% off"}
+    ]
+  },
+  "validation_questions": [
+    "Is price clearly communicated?",
+    "Does it cover my costs?",
+    "Is it competitive?",
+    "Does it reflect value provided?",
+    "Can users estimate their costs?"
+  ],
+  "common_mistakes": [
+    {
+      "mistake": "too_low",
+      "consequences": ["Attracts low-quality users", "Unsustainable revenue", "Race to bottom"],
+      "fix": "Research market, add margin"
+    },
+    {
+      "mistake": "too_high",
+      "consequences": ["Low conversion", "Users leave for competitors", "Negative reviews"],
+      "fix": "Survey users, A/B test"
+    },
+    {
+      "mistake": "no_free_tier",
+      "consequences": ["High barrier to entry", "Users can't try before buy", "Slow adoption"],
+      "fix": "Offer limited free tier"
+    },
+    {
+      "mistake": "hidden_costs",
+      "consequences": ["Users feel cheated", "Negative reviews", "Legal issues"],
+      "fix": "Be transparent about all costs"
+    }
+  ]
+}

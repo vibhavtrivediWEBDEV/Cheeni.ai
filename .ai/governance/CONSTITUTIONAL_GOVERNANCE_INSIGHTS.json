@@ -1,0 +1,136 @@
+{
+  "insights": {
+    "metadata": {
+      "title": "Constitutional Governance: Key Insights",
+      "date": "2026-06-27",
+      "purpose": "User feedback that fundamentally improved constitutional tracking system"
+    },
+    "observations": [
+      {
+        "id": 1,
+        "title": "Verification ≠ Evidence",
+        "wrongConception": "Test passes → Article is working → Evidence it's needed",
+        "correctConception": "Test passes → Invariant verified → But NOT evidence of necessity",
+        "distinction": "Architecture review rejects design → Evidence rule constrained decision",
+        "example": {
+          "verification": "constitutional-stress-article-iii.ts PASSES - This verifies atomicity works",
+          "notEvidence": "It is NOT evidence that Article III is still needed",
+          "realEvidence": "Engineer proposes direct event emission. Architecture review: 'Rejected. Violates Article III.' Now Article III actively constrained design."
+        }
+      },
+      {
+        "id": 2,
+        "title": "Frequency ≠ Importance",
+        "wrongConception": "enforcementCount = 1200 → Strong constitutional rule; enforcementCount = 1 → Weak constitutional rule",
+        "correctConception": "Article III prevents disaster ONCE → FOUNDATIONAL; Article X referenced daily → Not necessarily more constitutional",
+        "principle": "Constitutional importance is necessity, not frequency. A foundational rule that prevents disaster once is more constitutional than a boundary rule referenced daily."
+      },
+      {
+        "id": 3,
+        "title": "Quiet Rules Are Most Important",
+        "wrongConception": "Rule not referenced in 60 days → Archive it",
+        "correctConception": "Rule prevents problems silently → Most valuable",
+        "examples": [
+          "TCP sequence numbers → Quietly prevent chaos",
+          "ACID isolation → Quietly preserve correctness",
+          "REST statelessness → Quietly constrains architecture"
+        ],
+        "keyPrinciple": "Quiet constitutional rules work precisely because they are always present, not because they are frequently referenced."
+      },
+      {
+        "id": 4,
+        "title": "Clock Triggers Review, Never Archival",
+        "wrongConception": "60 days unused → Archive automatically",
+        "correctConception": "60 days → Review triggered; Review asks questions → Answers determine archival; Human approval required → No automatic deletion",
+        "archivalRequires": [
+          "No architectural decision depends on it",
+          "No test enforces it",
+          "Removal would not permit divergence",
+          "Another article implies it",
+          "Architecture board must approve"
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Three Types of Evidence",
+        "types": [
+          {
+            "name": "lastVerified",
+            "definition": "Runtime/structural test proved invariant holds",
+            "example": "Concurrent idempotency test PASSED: Article X verified under race conditions"
+          },
+          {
+            "name": "lastConstrainedDecision",
+            "definition": "Architecture review referenced rule to constrain design",
+            "example": "Rejected synchronous event emission. Reason: Violates Article III."
+          },
+          {
+            "name": "lastReviewed",
+            "definition": "Human revisited the article",
+            "example": "2026-08-26: Architecture board reviewed Article III. Decision: KEEP."
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Architectural Roles (Not Counts)",
+        "replaces": "enforcementCount with architecturalRole",
+        "roles": [
+          {
+            "name": "FOUNDATIONAL",
+            "definition": "Platform would fail without this",
+            "examples": "Articles I, III, X"
+          },
+          {
+            "name": "BOUNDARY",
+            "definition": "Separates contexts or responsibilities",
+            "examples": "Article IX"
+          },
+          {
+            "name": "EVOLUTION",
+            "definition": "Enables controlled change",
+            "examples": "Article VI, XII"
+          },
+          {
+            "name": "SAFETY",
+            "definition": "Prevents specific failure modes",
+            "examples": "Article II, VII"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "Constitutional Test (Admission Test)",
+        "test": "A rule belongs in this document only if removing it would allow two competent engineers to independently build incompatible implementations.",
+        "appliedAt": [
+          "Admission: Before any new article added",
+          "Review: Every 60 days for all articles",
+          "Archival: Before moving to implementation guidance"
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Governance Size Constraint",
+        "principle": "The governance system must always be smaller than the thing it governs.",
+        "whyMatters": [
+          "If constitution grows larger than implementation, governance overhead exceeds value",
+          "Engineers spend more time satisfying rules than solving problems",
+          "The architecture has failed"
+        ],
+        "measurements": [
+          "Lines of constitutional text < Lines of implementation code",
+          "Number of architects < Number of engineers",
+          "Time spent on governance < Time spent on development"
+        ],
+        "enforcement": "When violated → Immediate architecture review required. Consider splitting the system or simplifying the constitution."
+      }
+    ],
+    "projectEvolution": {
+      "from": "How should Bhavishya work?",
+      "to": "How do we know an architecture is becoming stable?",
+      "observation": "Initially the project was trying to design a system. Now it's trying to design a method for designing systems.",
+      "constitutionalPruning": "Instead of assuming rules only accumulate, we actively test if they're still needed. Good architectures simplify over time."
+    },
+    "keyPrinciple": "Quiet constitutional rules work precisely because they are always present, not because they are frequently referenced."
+  }
+}

@@ -4,26 +4,22 @@
 <dict>
     <!-- Bundle configuration -->
     <key>CFBundleIdentifier</key>
-    <string>co.in.hypervision.invisible-overlay</string>
+    <string>co.in.hypervision.smartyai</string>
     
     <!-- Audio Capture Permission (Required for Core Audio Tap) -->
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Meeting Assistant captures system audio for transcription and AI assistance during interviews.</string>
+    <string>SmartyAI captures system audio only when you start transcription for a conversation.</string>
     
     <!-- Screen Recording Permission -->
     <key>NSScreenCaptureUsageDescription</key>
-    <string>Meeting Assistant needs screen recording permission to capture meeting slides and provide contextual suggestions.</string>
+    <string>SmartyAI captures your screen only when you request visual context or screenshot assistance.</string>
     
     <!-- Microphone Permission -->
     <key>NSMicrophoneUsageDescription</key>
-    <string>Meeting Assistant uses your microphone for voice input and transcription.</string>
+    <string>SmartyAI uses your microphone only when you start voice input or transcription.</string>
     
-    <!-- Camera Permission -->
-    <key>NSCameraUsageDescription</key>
-    <string>Meeting Assistant can use your camera for video interviews.</string>
-    
-    <!-- Required for macOS 14.2+ Core Audio Taps -->
+    <!-- ScreenCaptureKit audio capture deployment target -->
     <key>LSMinimumSystemVersion</key>
-    <string>14.2</string>
+    <string>13.0</string>
 </dict>
 </plist>

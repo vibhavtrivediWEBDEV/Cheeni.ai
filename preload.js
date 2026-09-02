@@ -65,6 +65,24 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    */
   getDisplayId: () => currentDisplayId,
 
+  requestCapability: (capability, payload = null) => {
+    return ipcRenderer.invoke('capability:request', capability, payload);
+  },
+
+  resolveCapability: (operationId, decision) => {
+    return ipcRenderer.invoke('capability:resolve', operationId, decision);
+  },
+
+  listCapabilityOperations: () => ipcRenderer.invoke('capability:list'),
+
+  revokeCapability: (capability) => ipcRenderer.invoke('capability:revoke', capability),
+
+  onCapabilityPermissionRequired: (callback) => {
+    const listener = (event, operation) => callback(operation);
+    ipcRenderer.on('capability-permission-required', listener);
+    return () => ipcRenderer.removeListener('capability-permission-required', listener);
+  },
+
   /**
    * Get all connected displays information
    * @returns {Promise<Array>} - Array of display objects
@@ -89,6 +107,36 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    */
   glmChat: async (message, conversationHistory = [], language = 'en') => {
     return await ipcRenderer.invoke('glm-chat', { message, conversationHistory, language });
+  },
+
+  glmChatStream: (message, conversationHistory = [], language = 'en', onChunk) => {
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return new Promise((resolve, reject) => {
+      const listener = (event, payload) => {
+        if (payload?.requestId !== requestId) return;
+        if (payload.type === 'chunk') {
+          if (typeof onChunk === 'function') onChunk(payload.chunk);
+          return;
+        }
+        ipcRenderer.removeListener('glm-chat-stream-event', listener);
+        if (payload.type === 'done') resolve({ success: true, response: payload.response });
+        else reject(new Error(payload.error || 'Chat stream failed'));
+      };
+      ipcRenderer.on('glm-chat-stream-event', listener);
+      ipcRenderer.send('glm-chat-stream', requestId, { message, conversationHistory, language });
+    });
+  },
+
+  getBackendConfig: async () => {
+    return await ipcRenderer.invoke('backend:get-config');
+  },
+
+  authenticateBackend: async (data) => {
+    return await ipcRenderer.invoke('backend:auth', data);
+  },
+
+  saveBackendConfig: async (url, apiKey) => {
+    return await ipcRenderer.invoke('backend:save-config', { url, apiKey });
   },
 
   /**
@@ -235,36 +283,6 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('upload-resume', uint8Array, filename);
   },
 
-  /**
-   * Native Speech Recognition (STT)
-   * Uses Python SpeechRecognition instead of webkitSpeechRecognition
-   */
-  
-  // Start native STT
-  startNativeSTT: async () => {
-    return await ipcRenderer.invoke('stt-start-native');
-  },
-  
-  // Stop native STT
-  stopNativeSTT: async () => {
-    return await ipcRenderer.invoke('stt-stop-native');
-  },
-  
-  // Listen for STT status updates
-  onSTTStatus: (callback) => {
-    ipcRenderer.on('stt-status', (event, data) => callback(data));
-  },
-  
-  // Listen for STT transcripts
-  onSTTTranscript: (callback) => {
-    ipcRenderer.on('stt-transcript', (event, data) => callback(data));
-  },
-  
-  // Listen for STT errors
-  onSTTError: (callback) => {
-    ipcRenderer.on('stt-error', (event, error) => callback(error));
-  },
-  
   // Listen for system audio buffers (from main process)
   onSystemAudioBuffer: (callback) => {
     ipcRenderer.on('system-audio-buffer', (event, audioBuffer) => callback(audioBuffer));

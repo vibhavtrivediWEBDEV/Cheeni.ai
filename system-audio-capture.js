@@ -1,25 +1,15 @@
 /**
- * System Audio Capture using Core Audio Taps
- * Replaces BlackHole - no virtual driver installation required
- * 
- * Requirements:
- * - macOS 14.2 or later
- * - NSAudioCaptureUsageDescription in Info.plist
- * - Audio capture permission (system will prompt)
+ * Cross-platform system audio facade.
  */
 
 const { ipcMain } = require('electron');
-const path = require('path');
-const { SystemAudioCaptureProduction } = require('./swift-audio-helper-production');
+const { createAudioProvider } = require('./src/audio');
 
 class SystemAudioCapture {
-  constructor() {
-    this.audioCapture = null;
+  constructor(provider = createAudioProvider()) {
+    this.provider = provider;
     this.isCapturing = false;
     this.audioBufferCallback = null;
-    
-    // Don't log in constructor - can cause EPIPE errors
-    // console.log('✅ SystemAudioCapture initialized (ScreenCaptureKit)');
   }
   
   /**
@@ -31,29 +21,18 @@ class SystemAudioCapture {
       return true;
     }
     
-    console.log('🎧 Starting system audio capture via ScreenCaptureKit...');
-    
     try {
-      // Create production audio capture instance
-      this.audioCapture = new SystemAudioCaptureProduction();
-      
-      // Store callback
+      const status = this.getStatus();
+      if (!status.available) return { success: false, error: status.reason, provider: status.provider };
       this.audioBufferCallback = audioCallback;
-      
-      // Start capture
-      const result = await this.audioCapture.startCapture((audioBuffer) => {
+      const result = await this.provider.startCapture(processNames, (audioBuffer) => {
         if (this.audioBufferCallback) {
           this.audioBufferCallback(audioBuffer);
         }
       });
-      
       if (result && result.success) {
         this.isCapturing = true;
-        console.log('✅ ScreenCaptureKit audio capture started');
-      } else {
-        console.error('❌ Failed to start audio capture');
       }
-      
       return result;
     } catch (error) {
       console.error('❌ System audio capture error:', error);
@@ -65,20 +44,13 @@ class SystemAudioCapture {
    * Stop capturing system audio
    */
   async stopCapture() {
-    if (!this.audioCapture) {
+    if (!this.isCapturing) {
       this.isCapturing = false;
       return { success: true, alreadyStopped: true };
     }
-    
-    console.log('🛑 Stopping Swift audio capture...');
-    
-    const result = await this.audioCapture.stopCapture();
-    this.audioCapture = null;
-    
+    const result = await this.provider.stopCapture();
     this.isCapturing = false;
     this.audioBufferCallback = null;
-    
-    console.log('✅ Swift audio capture stopped');
     return result;
   }
   
@@ -86,7 +58,11 @@ class SystemAudioCapture {
    * Check if ScreenCaptureKit audio capture is available
    */
   isAvailable() {
-    return SystemAudioCaptureProduction.isAvailable();
+    return this.provider.isAvailable();
+  }
+
+  getStatus() {
+    return this.provider.getStatus();
   }
 }
 
@@ -106,20 +82,26 @@ function getSystemAudioCapture() {
 /**
  * Register IPC handlers for system audio capture
  */
-function registerSystemAudioIPC() {
+function registerSystemAudioIPC(assertTrustedIpcEvent) {
+  const handle = (channel, listener) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      assertTrustedIpcEvent(event);
+      return listener(event, ...args);
+    });
+  };
+
   /**
    * Check if Core Audio Tap is available
    */
-  ipcMain.handle('system-audio:is-available', async () => {
+  handle('system-audio:is-available', async () => {
     const capture = getSystemAudioCapture();
-    const available = capture.isAvailable();
-    return { available }; // Return object with available property
+    return capture.getStatus();
   });
   
   /**
    * Start system audio capture
    */
-  ipcMain.handle('system-audio:start', async (event, processNames = []) => {
+  handle('system-audio:start', async (event, processNames = []) => {
     const capture = getSystemAudioCapture();
     
     return new Promise((resolve) => {
@@ -136,7 +118,7 @@ function registerSystemAudioIPC() {
         resolve({
           ...result,
           success: result?.success === true,
-          method: result?.method || 'core-audio-tap'
+          method: result?.method || capture.getStatus().provider
         });
       })
       .catch(error => {
@@ -149,7 +131,7 @@ function registerSystemAudioIPC() {
   /**
    * Stop system audio capture
    */
-  ipcMain.handle('system-audio:stop', async () => {
+  handle('system-audio:stop', async () => {
     const capture = getSystemAudioCapture();
     return await capture.stopCapture();
   });

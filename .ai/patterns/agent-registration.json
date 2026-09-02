@@ -1,0 +1,168 @@
+{
+  "registration_flow": [
+    {
+      "step": 1,
+      "action": "Publisher Authentication",
+      "endpoint": "POST /auth/register",
+      "body": {
+        "email": "publisher@example.com",
+        "name": "GST Experts Inc"
+      },
+      "response": {
+        "token": "JWT token"
+      }
+    },
+    {
+      "step": 2,
+      "action": "Agent Submission",
+      "endpoint": "POST /publishers/agents",
+      "headers": {
+        "Authorization": "Bearer {jwt}"
+      },
+      "body": {
+        "name": "GST Filing Specialist",
+        "description": "Expert GST filing agent for Indian businesses",
+        "endpoint": "https://gst-agent.example.com/execute",
+        "api_key_encrypted": "...",
+        "capabilities": [
+          {
+            "domain": "finance",
+            "category": "gst-filing",
+            "skills": ["gst-registration", "gst-return-filing"]
+          }
+        ],
+        "pricing": {
+          "model": "per_call",
+          "amount": 0.50
+        },
+        "documentation_url": "https://docs.example.com/gst-agent",
+        "terms_url": "https://legal.example.com/terms"
+      }
+    },
+    {
+      "step": 3,
+      "action": "Automated Validation",
+      "tests": [
+        {
+          "name": "Health Check",
+          "endpoint": "GET https://gst-agent.example.com/health",
+          "expected": "HTTP 200 within 5s"
+        },
+        {
+          "name": "Capability Test",
+          "endpoint": "POST https://gst-agent.example.com/execute",
+          "headers": {
+            "Authorization": "Bearer {test_key}"
+          },
+          "body": {
+            "query": "test query",
+            "context": {"test": true}
+          },
+          "expected": "Valid JSON within 30s"
+        },
+        {
+          "name": "Security Audit",
+          "checks": ["HTTPS only", "API key not in logs", "No PII leakage"]
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "action": "Manual Review (Optional)",
+      "when": "For verified tier",
+      "checks": ["Manual capability verification", "Publisher background check", "Enhanced listing"]
+    },
+    {
+      "step": 5,
+      "action": "Listed in Marketplace",
+      "locations": ["Public search", "Category listings", "Publisher dashboard"]
+    }
+  ],
+  "checklist": [
+    "Publisher account created",
+    "Agent details complete",
+    "Endpoint HTTPS",
+    "API key encrypted",
+    "Capabilities defined",
+    "Pricing set",
+    "Documentation URL",
+    "Terms URL",
+    "Health check passing",
+    "Capability test passing"
+  ],
+  "common_failures": [
+    {
+      "error": "Health check failed (timeout after 5s)",
+      "fix": "Ensure endpoint responds within 5s"
+    },
+    {
+      "error": "Capability test failed (invalid JSON)",
+      "fix": "Return valid JSON with required fields"
+    },
+    {
+      "error": "API key must be encrypted",
+      "fix": "Use AES-256-GCM encryption (see guide)"
+    },
+    {
+      "error": "At least one capability required",
+      "fix": "Add capability array with domain/category"
+    }
+  ],
+  "update_flow": {
+    "endpoint": "PUT /publishers/agents/{agent_id}",
+    "headers": {
+      "Authorization": "Bearer {jwt}"
+    },
+    "body": {
+      "description": "Updated description",
+      "pricing": {
+        "model": "per_call",
+        "amount": 0.75
+      }
+    },
+    "note": "Cannot change capabilities without re-validation"
+  },
+  "deprecation_flow": {
+    "endpoint": "DELETE /publishers/agents/{agent_id}",
+    "headers": {
+      "Authorization": "Bearer {jwt}"
+    },
+    "consequences": [
+      "Agent enters 30-day sunset",
+      "Users notified",
+      "Settlements continue until sunset ends"
+    ]
+  },
+  "best_practices": [
+    "Start specific: Narrow capabilities first",
+    "Document well: Clear usage examples",
+    "Price fairly: Study market rates",
+    "Monitor quality: Track success rate",
+    "Iterate: Add capabilities based on demand"
+  ],
+  "complete_example": {
+    "step_1": {
+      "command": "curl -X POST https://bhavishya.com/auth/register -H 'Content-Type: application/json' -d '{\"email\": \"gst@example.com\", \"name\": \"GST Experts\"}'",
+      "response": {
+        "token": "eyJ..."
+      }
+    },
+    "step_2": {
+      "command": "curl -X POST https://bhavishya.com/publishers/agents -H 'Authorization: Bearer eyJ...' -H 'Content-Type: application/json' -d '{\"name\": \"GST Pro\", \"description\": \"GST registration and filing for Indian businesses\", \"endpoint\": \"https://gst-pro.example.com/execute\", \"api_key_encrypted\": \"iv:authTag:encrypted\", \"capabilities\": [{\"domain\": \"finance\", \"category\": \"gst-filing\", \"skills\": [\"gst-registration\", \"gst-return-filing\", \"gst-audit\"]}], \"pricing\": {\"model\": \"per_call\", \"amount\": 0.50}, \"documentation_url\": \"https://gst-pro.example.com/docs\", \"terms_url\": \"https://gst-pro.example.com/terms\"}'",
+      "response": {
+        "agent_id": "agent-123",
+        "status": "validating"
+      }
+    },
+    "step_3": {
+      "command": "curl https://bhavishya.com/publishers/agents/agent-123 -H 'Authorization: Bearer eyJ...'",
+      "response": {
+        "agent_id": "agent-123",
+        "status": "active",
+        "health_check": "passed",
+        "capability_test": "passed",
+        "listed": true
+      }
+    }
+  }
+}

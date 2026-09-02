@@ -48,16 +48,6 @@ def capture_and_extract():
             print(f"📸 Screenshot captured: {screenshot.size[0]}x{screenshot.size[1]}", file=sys.stderr)
             print(f"🖼️ Image mode: {img.mode}, size: {img.size}", file=sys.stderr)
             
-            # Save debug screenshot to project folder (easier to find)
-            import os
-            script_dir = os.path.dirname(os.path.abspath(__file__))
-            project_dir = os.path.dirname(script_dir)
-            debug_path = os.path.join(project_dir, 'last_screenshot.png')
-            img.save(debug_path)
-            print(f"💾 Screenshot saved to: {debug_path}", file=sys.stderr)
-            print(f"📁 Open with: open {debug_path}", file=sys.stderr)
-            print(f"🔍 File exists: {os.path.exists(debug_path)}", file=sys.stderr)
-        
         # Try multiple OCR configurations
         print(f"🔄 Running OCR with multiple configs...", file=sys.stderr)
         
