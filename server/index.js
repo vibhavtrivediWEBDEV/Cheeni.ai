@@ -112,15 +112,15 @@ const PLANS = {
   },
   weekly: {
     key: 'weekly', name: 'Interview Week', price: 499, durationDays: 7, dailyCreditLimit: 200, currency: 'INR',
-    description: 'Focused preparation and live support for interview week.', atsResumeLimit: 1, linkedinApplications: 50, naukriApplications: 0
+    description: 'Focused preparation and live support for interview week.', atsResumeLimit: 1, linkedinApplications: 0, naukriApplications: 0
   },
   monthly: {
     key: 'monthly', name: 'Notice Period', price: 1999, durationDays: 30, dailyCreditLimit: 500, currency: 'INR',
-    description: 'Daily practice and interview support throughout your notice period.', atsResumeLimit: 10, linkedinApplications: 100, naukriApplications: 20
+    description: 'Daily practice and interview support throughout your notice period.', atsResumeLimit: 10, linkedinApplications: 10, naukriApplications: 20
   },
   jobseeker: {
     key: 'jobseeker', name: 'Job Seeker', price: 9999, durationDays: 90, dailyCreditLimit: 10000, currency: 'INR',
-    description: 'High-volume preparation and job-search support for active candidates.', atsResumeLimit: 50, linkedinApplications: 1000, naukriApplications: 80, dailyApplicationLimit: 20
+    description: 'High-volume preparation and job-search support for active candidates.', atsResumeLimit: 50, linkedinApplications: 100, naukriApplications: 100, applicationsUnlimited: true, dailyApplicationLimit: 20
   }
 };
 

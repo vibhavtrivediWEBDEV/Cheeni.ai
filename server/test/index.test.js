@@ -104,7 +104,10 @@ test('email/password auth, API key access, purchase, quota, and OTP removal work
     const plansResponse = await fetch(`${baseUrl}/api/plans`);
     assert.equal(plansResponse.status, 200);
     const plans = await json(plansResponse);
-    assert.deepEqual(plans.plans.map(plan => plan.key), ['daily', 'weekly', 'monthly', 'yearly']);
+    assert.deepEqual(plans.plans.map(plan => plan.key), ['trial', 'weekly', 'monthly', 'jobseeker']);
+    assert.deepEqual(plans.plans.map(plan => plan.linkedinApplications), [0, 0, 10, 100]);
+    assert.deepEqual(plans.plans.map(plan => plan.naukriApplications), [0, 0, 20, 100]);
+    assert.equal(plans.plans[3].applicationsUnlimited, true);
 
     const register = await json(await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
@@ -126,7 +129,7 @@ test('email/password auth, API key access, purchase, quota, and OTP removal work
     const authHeaders = { Authorization: `Bearer ${login.token}` };
     const profile = await json(await fetch(`${baseUrl}/api/auth/me`, { headers: authHeaders }));
     assert.equal(profile.user.email, email);
-    assert.equal(profile.user.plan, 'daily');
+    assert.equal(profile.user.plan, 'trial');
 
     const unauthorizedContext = await fetch(`${baseUrl}/api/profile/context`);
     assert.equal(unauthorizedContext.status, 401);
@@ -149,7 +152,7 @@ test('email/password auth, API key access, purchase, quota, and OTP removal work
     assert.equal(savedResumeResponse.status, 200);
     const savedResume = await json(savedResumeResponse);
     assert.deepEqual(savedResume.context.resume.data, resumeData);
-    assert.match(savedResume.context.resume.source, /resumeextract/);
+    assert.equal(savedResume.context.resume.source, 'user-provided');
 
     const savedJobDescriptionResponse = await fetch(`${baseUrl}/api/profile/job-description`, {
       method: 'PUT',

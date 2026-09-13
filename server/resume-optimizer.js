@@ -1,7 +1,20 @@
-const PROMPT_VERSION = 'ats-resume-agent-v1';
+const PROMPT_VERSION = 'ats-resume-agent-v2';
 
-function cleanJson(content) {
-  return content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+function parseJson(content) {
+  const trimmed = content.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  const embedded = firstBrace >= 0 && lastBrace > firstBrace ? trimmed.slice(firstBrace, lastBrace + 1) : '';
+  for (const candidate of [trimmed, fenced, embedded]) {
+    if (!candidate) continue;
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Try the next provider formatting variant.
+    }
+  }
+  throw new Error('RESUME_AGENT_INVALID_RESPONSE');
 }
 
 function resumeText(resume) {
@@ -14,6 +27,13 @@ function numbers(value) {
 
 function normalized(value) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function resumeLinks(resume) {
+  return [
+    ...resume.links.map(link => link.url),
+    ...resume.projects.flatMap(project => project.links)
+  ].map(value => value.trim()).sort();
 }
 
 function stringArray(value) {
@@ -34,7 +54,7 @@ function validResumeShape(resume) {
     );
 }
 
-export function buildResumeOptimizerMessages(resume, jobDescription) {
+export function buildResumeOptimizerMessages(resume, jobDescription, focusField = '') {
   return [
     {
       role: 'system',
@@ -43,12 +63,14 @@ export function buildResumeOptimizerMessages(resume, jobDescription) {
 Follow this process:
 1. Identify the target role, required hard skills, tools, domain terms, qualifications, and responsibilities in the job description.
 2. Map each requirement only to evidence already present in the resume.
-3. Rewrite the headline and summary for role alignment. Rewrite experience, achievement, and project text as concise action + work + outcome statements where the source supports it.
+3. Optimize for SmartyAI's deterministic ATS model: 45 points for exact job-term matching and prominent placement, 25 for action-led and job-relevant evidence with supported metrics, 15 for standard section completeness, and 15 for parseability and extractable contact details.
 4. Use exact job-description terminology naturally only when the resume already supports that skill or concept. Do not keyword-stuff.
 5. Never invent employers, titles, dates, tools, credentials, scope, metrics, outcomes, or experience. Never create a number that is absent from the source resume.
 6. Put unsupported or ambiguous requirements in missingEvidenceQuestions as direct questions for the user. Do not add them to optimizedResume.
-7. Preserve the input JSON shape. Do not remove truthful details merely because they are not in the job description.
-8. Make substantive improvements. If evidence is too weak for a meaningful rewrite, preserve the original text and explain what input is needed.
+7. Preserve name, email, phone, and location exactly. Once present, their wording or formatting cannot improve this ATS score; never describe cosmetic contact formatting as an ATS gain.
+8. Preserve the input JSON shape. Skills may be reordered or formatting-normalized, but every optimized skill must correspond to an existing source skill; never add an unsupported skill. Do not remove truthful details merely because they are not in the job description.
+9. Make substantive improvements. If evidence is too weak for a measurable rewrite, preserve the original text and explain what input is needed.
+${focusField ? `10. Focus this request on the "${focusField}" field. Change only that field, and make the strongest supported improvement against the scoring model above.` : ''}
 
 Return JSON only with this exact shape:
 {"optimizedResume":<complete resume object>,"targetRole":"string","summary":"string","changes":[{"section":"string","before":"string","after":"string","reason":"string","keywordsAddressed":["string"]}],"missingEvidenceQuestions":["string"],"prioritizedKeywords":["string"]}`
@@ -60,13 +82,19 @@ Return JSON only with this exact shape:
   ];
 }
 
+export function buildResumeOptimizerRepairMessages(resume, jobDescription, rejectedContent, focusField = '') {
+  return [
+    ...buildResumeOptimizerMessages(resume, jobDescription, focusField),
+    { role: 'assistant', content: rejectedContent },
+    {
+      role: 'user',
+      content: `Your response failed validation. Return corrected JSON only, using the exact response shape requested. Include every optimizedResume field from SOURCE RESUME with the same data type. Every numeric value in optimizedResume must already occur in SOURCE RESUME, and every optimized skill must correspond to an existing source skill. Keep substantive, fact-supported wording improvements${focusField ? ` focused on "${focusField}"` : ''}.`
+    }
+  ];
+}
+
 export function parseResumeOptimizerResponse(content, sourceResume) {
-  let parsed;
-  try {
-    parsed = JSON.parse(cleanJson(content));
-  } catch {
-    throw new Error('RESUME_AGENT_INVALID_RESPONSE');
-  }
+  const parsed = parseJson(content);
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.optimizedResume || typeof parsed.optimizedResume !== 'object') {
     throw new Error('RESUME_AGENT_INVALID_RESPONSE');
@@ -81,6 +109,9 @@ export function parseResumeOptimizerResponse(content, sourceResume) {
   const sourceNumbers = numbers(resumeText(sourceResume));
   const introducedNumber = [...numbers(resumeText(parsed.optimizedResume))].some(number => !sourceNumbers.has(number));
   if (introducedNumber) throw new Error('RESUME_AGENT_UNSUPPORTED_FACT');
+  const identityChanged = ['name', 'email', 'phone', 'location'].some(field => parsed.optimizedResume[field] !== sourceResume[field]);
+  const linksChanged = JSON.stringify(resumeLinks(parsed.optimizedResume)) !== JSON.stringify(resumeLinks(sourceResume));
+  if (identityChanged || linksChanged) throw new Error('RESUME_AGENT_UNSUPPORTED_FACT');
   const sourceSkills = new Set(sourceResume.skills.map(normalized));
   if (parsed.optimizedResume.skills.some(skill => !sourceSkills.has(normalized(skill)))) {
     throw new Error('RESUME_AGENT_UNSUPPORTED_FACT');
