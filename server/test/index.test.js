@@ -101,6 +101,20 @@ test('email/password auth, API key access, purchase, quota, and OTP removal work
     assert.equal(healthResponse.status, 200);
     assert.equal((await json(healthResponse)).mode, 'fallback');
 
+    const sameOriginDemoSession = await fetch(`${baseUrl}/api/demo/session`, {
+      headers: { Referer: 'https://bhavishya.site/' }
+    });
+    assert.equal(sameOriginDemoSession.status, 200);
+
+    const privateReferrerDemoSession = await fetch(`${baseUrl}/api/demo/session`, {
+      headers: {
+        'Sec-Fetch-Site': 'same-origin',
+        'X-Forwarded-Host': 'bhavishya.site',
+        'X-Forwarded-Proto': 'https'
+      }
+    });
+    assert.equal(privateReferrerDemoSession.status, 200);
+
     const plansResponse = await fetch(`${baseUrl}/api/plans`);
     assert.equal(plansResponse.status, 200);
     const plans = await json(plansResponse);

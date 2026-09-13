@@ -554,24 +554,26 @@ function createDemoToken(request) {
 
 function validateDemoOrigin(request) {
   const origin = String(request.headers.origin || '').trim();
-  // Allow requests with no Origin header (same-origin requests)
-  // Also allow referer-based validation for browsers that don't send Origin
-  if (origin && !DEMO_ALLOWED_ORIGINS.has(origin)) {
-    throw new Error('UNAUTHORIZED');
+  if (origin) {
+    if (!DEMO_ALLOWED_ORIGINS.has(origin)) throw new Error('UNAUTHORIZED');
+    return;
   }
-  // If no Origin header, check referer as fallback
-  if (!origin) {
-    const referer = String(request.headers.referer || '').trim();
+
+  const referer = String(request.headers.referer || '').trim();
+  if (referer) {
     try {
-      const refererUrl = new URL(referer);
-      const refererOrigin = refererUrl.origin;
-      if (!DEMO_ALLOWED_ORIGINS.has(refererOrigin)) {
-        throw new Error('UNAUTHORIZED');
-      }
+      if (!DEMO_ALLOWED_ORIGINS.has(new URL(referer).origin)) throw new Error('UNAUTHORIZED');
+      return;
     } catch {
-      // Invalid referer - reject
       throw new Error('UNAUTHORIZED');
     }
+  }
+
+  const fetchSite = String(request.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  const forwardedHost = String(request.headers['x-forwarded-host'] || request.headers.host || '').split(',')[0].trim();
+  const forwardedProtocol = String(request.headers['x-forwarded-proto'] || (request.secure ? 'https' : 'http')).split(',')[0].trim();
+  if (fetchSite !== 'same-origin' || !DEMO_ALLOWED_ORIGINS.has(`${forwardedProtocol}://${forwardedHost}`)) {
+    throw new Error('UNAUTHORIZED');
   }
 }
 
