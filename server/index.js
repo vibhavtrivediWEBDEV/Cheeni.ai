@@ -65,6 +65,7 @@ const DEMO_COOKIE_NAME = 'smartyai_demo';
 const DEMO_ALLOWED_ORIGINS = new Set(
   [
     'https://bhavishya.site',
+    'https://www.bhavishya.site',
     ...(process.env.DEMO_ALLOWED_ORIGINS || process.env.CLIENT_URL || 'http://localhost:3000,http://127.0.0.1:3000')
       .split(',')
       .map(origin => origin.trim())

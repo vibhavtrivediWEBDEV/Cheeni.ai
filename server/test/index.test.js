@@ -106,6 +106,11 @@ test('email/password auth, API key access, purchase, quota, and OTP removal work
     });
     assert.equal(sameOriginDemoSession.status, 200);
 
+    const wwwDemoSession = await fetch(`${baseUrl}/api/demo/session`, {
+      headers: { Referer: 'https://www.bhavishya.site/' }
+    });
+    assert.equal(wwwDemoSession.status, 200);
+
     const privateReferrerDemoSession = await fetch(`${baseUrl}/api/demo/session`, {
       headers: {
         'Sec-Fetch-Site': 'same-origin',
