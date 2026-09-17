@@ -466,53 +466,19 @@
         async function handleResumeUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
-            
+
             const btn = document.getElementById('resume-btn');
             const status = document.getElementById('resume-status');
             const card = document.getElementById('resume-card');
-            
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner"></span>';
-            
-            try {
-                console.log('📄 Uploading resume:', file.name);
-                
-                // Read file
-                const arrayBuffer = await file.arrayBuffer();
-                const uint8Array = new Uint8Array(arrayBuffer);
-                
-                // Send to main process for extraction
-                const result = await window.overlayAPI.uploadResume(uint8Array, file.name);
-                
-                if (result && result.success) {
-                    permissions.resume = true;
-                    card.classList.add('granted');
-                    status.textContent = 'Uploaded';
-                    status.classList.add('granted');
-                    btn.style.display = 'none';
-                    
-                    // Show extracted name
-                    if (result.name) {
-                        showNotification(`✅ Resume uploaded for ${result.name}`, 'success');
-                    } else {
-                        showNotification('✅ Resume uploaded successfully', 'success');
-                    }
-                    
-                    console.log('✅ Resume uploaded:', result);
-                } else {
-                    throw new Error(result.error || 'Upload failed');
-                }
-            } catch (error) {
-                console.error('❌ Resume upload error:', error);
-                card.classList.add('declined');
-                status.textContent = 'Error';
-                status.classList.add('declined');
-                btn.textContent = 'Try Again';
-                btn.disabled = false;
-                showNotification('❌ ' + error.message, 'error');
-            }
-            
-            checkAllPermissions();
+
+            permissions.resume = false;
+            card.classList.remove('granted');
+            status.textContent = 'Disabled in demo';
+            status.classList.add('declined');
+            btn.disabled = false;
+            btn.textContent = 'Upload disabled';
+            event.target.value = '';
+            showNotification('Resume upload is disabled in this demo. No file was read or transmitted.', 'info');
         }
         
         /**

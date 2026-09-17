@@ -8,9 +8,10 @@ SmartyAI is a desktop conversation assistant built with Electron. It provides a 
 | --- | --- | --- |
 | Overlay and AI chat | Supported | Supported |
 | Encrypted local profile and grants | Keychain via Electron `safeStorage` | DPAPI via Electron `safeStorage` |
-| Microphone transcription | Bundled offline Whisper | Not yet available |
-| Screenshot OCR | Bundled Apple Vision OCR | Not yet available |
-| System-audio capture | ScreenCaptureKit helper included | Not yet available |
+| Microphone transcription | Bundled offline Whisper | Bundled offline Whisper |
+| Screenshot OCR | Bundled Apple Vision OCR | Built-in Windows OCR |
+| System-audio capture | ScreenCaptureKit helper included | Chromium/WASAPI loopback capture |
+| System-audio transcription | Bundled offline Whisper | Bundled offline Whisper |
 | Capability-gated desktop actions | Supported | Supported |
 
 Linux is not a supported release target.
@@ -78,7 +79,7 @@ macOS users may need to grant:
 - Microphone for voice input
 - Screen Recording for screenshot context and ScreenCaptureKit system audio
 
-After changing Screen Recording permission, restart SmartyAI. Windows manages microphone and screen access through system privacy settings.
+After changing Screen Recording permission, restart SmartyAI. On Windows, microphone transcription uses Chromium microphone capture with the bundled offline Whisper runtime. System-audio recording uses Chromium's WASAPI loopback path after the user grants the System Audio capability. Screenshot OCR uses the built-in Windows OCR runtime and the user's installed OCR language packs.
 
 ## Validation
 
@@ -128,7 +129,6 @@ The repository is package-ready, but a public production release still requires 
 - Branded `.icns` and `.ico` application icons
 - Authenticated backend proxy and rotation of any previously exposed provider credential
 - Third-party notices and final license review for the bundled Whisper engine and model
-- A Windows WASAPI loopback provider before claiming Windows system-audio support
 - Clean macOS Intel, macOS Apple Silicon, and Windows x64 installation tests
 
 Unsigned builds and builds using Electron's default icon are for internal validation only.
@@ -142,14 +142,13 @@ Unsigned builds and builds using Electron's default icon are for internal valida
 - `src/platform/`: common desktop-operation contract with macOS and Windows implementations
 - `src/audio/`: platform audio providers
 - `native-audio/`: macOS ScreenCaptureKit capture helper
-- `native-ocr/`: macOS Apple Vision OCR helper
+- `native-ocr/`: macOS Apple Vision and Windows WinRT OCR helpers
 - `native-whisper/`: universal Whisper CLI and bundled model
 - `server/`: deployable OIDC-authenticated GLM provider proxy
 - `public/`: onboarding and overlay interfaces
 
 ## Known Limitations
 
-- Windows system-audio capture is intentionally reported as unavailable.
-- Windows OCR and transcription do not yet have native providers.
+- Windows microphone and system-audio transcription use the bundled Whisper runtime; system audio is captured through Electron/Chromium WASAPI loopback. Windows screenshot OCR uses the operating system's installed OCR languages. These paths still require validation on clean Windows 10 and Windows 11 x64 machines.
 - Screen-share exclusion behavior depends on the operating system and capture application and must not be described as guaranteed invisibility.
 - A local desktop build cannot keep third-party API credentials secret.

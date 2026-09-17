@@ -14,6 +14,21 @@ class WindowsNode extends PlatformNode {
         downloads: path.join(home, 'Downloads')
       }
     });
+    this.desktopCapturer = options.desktopCapturer;
+  }
+
+  async getSystemAudioSource() {
+    if (!this.desktopCapturer || typeof this.desktopCapturer.getSources !== 'function') {
+      throw new Error('Windows system-audio source selection is unavailable');
+    }
+    const sources = await this.desktopCapturer.getSources({
+      types: ['screen'],
+      fetchWindowIcons: false,
+      thumbnailSize: { width: 1, height: 1 }
+    });
+    const source = sources.find(candidate => typeof candidate?.id === 'string' && candidate.id.startsWith('screen:'));
+    if (!source) throw new Error('No Windows display source is available');
+    return { id: source.id, name: source.name };
   }
 
   async launchApp({ applicationPath }) {

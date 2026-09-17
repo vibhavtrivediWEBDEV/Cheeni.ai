@@ -83,6 +83,26 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return () => ipcRenderer.removeListener('capability-permission-required', listener);
   },
 
+  recording: {
+    start: request => ipcRenderer.invoke('recording:start', request),
+    pause: () => ipcRenderer.invoke('recording:pause'),
+    resume: () => ipcRenderer.invoke('recording:resume'),
+    stop: () => ipcRenderer.invoke('recording:stop'),
+    getStatus: () => ipcRenderer.invoke('recording:status'),
+    recover: sessionId => ipcRenderer.invoke('recording:recover', sessionId),
+    sendAudioChunk: (source, audioBuffer, metadata) => {
+      ipcRenderer.send('recording:audio-chunk', source, audioBuffer, metadata);
+    },
+    sendVideoSegment: (videoBuffer, metadata) => {
+      return ipcRenderer.invoke('recording:video-segment', videoBuffer, metadata);
+    },
+    onEvent: callback => {
+      const listener = (event, recordingEvent) => callback(recordingEvent);
+      ipcRenderer.on('recording:event', listener);
+      return () => ipcRenderer.removeListener('recording:event', listener);
+    }
+  },
+
   /**
    * Get all connected displays information
    * @returns {Promise<Array>} - Array of display objects
@@ -102,28 +122,42 @@ contextBridge.exposeInMainWorld('overlayAPI', {
    * Send message to GLM-5 and get AI response
    * @param {string} message - User's message
    * @param {Array} conversationHistory - Previous messages for context
-   * @param {string} language - Selected language (en, hi, hinglish, pt, es, zh)
+   * @param {string} language - Selected language (en, hi, hinglish, pt, es, zh, auto)
+   * @param {AbortSignal} [abortSignal] - Optional abort signal for cancellation
    * @returns {Promise<Object>} - Object with success status and response/error
    */
-  glmChat: async (message, conversationHistory = [], language = 'en') => {
-    return await ipcRenderer.invoke('glm-chat', { message, conversationHistory, language });
+  glmChat: async (message, conversationHistory = [], language = 'en', abortSignal, action = 'chat') => {
+    const abortHandler = abortSignal ? {
+      aborted: abortSignal.aborted,
+      onabort: abortSignal.onabort
+    } : null;
+    return await ipcRenderer.invoke('glm-chat', { message, conversationHistory, language, action, abortSignal: abortHandler });
   },
 
-  glmChatStream: (message, conversationHistory = [], language = 'en', onChunk) => {
+  glmChatStream: (message, conversationHistory = [], language = 'en', onChunk, abortController, action = 'chat') => {
     const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const abortSignal = abortController?.signal;
+    const abortRequest = () => ipcRenderer.send('glm-chat-stream-abort', requestId);
+    if (abortSignal?.aborted) return Promise.resolve({ success: false, error: 'Request aborted' });
+    abortSignal?.addEventListener('abort', abortRequest, { once: true });
+
     return new Promise((resolve, reject) => {
       const listener = (event, payload) => {
         if (payload?.requestId !== requestId) return;
         if (payload.type === 'chunk') {
-          if (typeof onChunk === 'function') onChunk(payload.chunk);
+          if (!abortSignal?.aborted && typeof onChunk === 'function') {
+            onChunk(payload.chunk);
+          }
           return;
         }
         ipcRenderer.removeListener('glm-chat-stream-event', listener);
+        abortSignal?.removeEventListener('abort', abortRequest);
         if (payload.type === 'done') resolve({ success: true, response: payload.response });
+        else if (payload.type === 'aborted') resolve({ success: false, error: 'Request aborted' });
         else reject(new Error(payload.error || 'Chat stream failed'));
       };
       ipcRenderer.on('glm-chat-stream-event', listener);
-      ipcRenderer.send('glm-chat-stream', requestId, { message, conversationHistory, language });
+      ipcRenderer.send('glm-chat-stream', requestId, { message, conversationHistory, language, action });
     });
   },
 
@@ -177,6 +211,18 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('load-jd');
   },
 
+  loadConversation: async () => {
+    return await ipcRenderer.invoke('conversation:load');
+  },
+
+  saveConversation: async (messages) => {
+    return await ipcRenderer.invoke('conversation:save', messages);
+  },
+
+  clearConversation: async () => {
+    return await ipcRenderer.invoke('conversation:clear');
+  },
+
   // Mark onboarding as complete
   completeOnboarding: async () => {
     return await ipcRenderer.invoke('complete-onboarding');
@@ -206,7 +252,7 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('system-audio:is-available');
   },
 
-  // Start system audio capture
+  // Start system audio capture and return renderer capture details when required
   startSystemAudio: async () => {
     return await ipcRenderer.invoke('system-audio:start', []);
   },
@@ -249,8 +295,8 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('auto-resize', { width, height });
   },
 
-  setWindowMode: async (mode) => {
-    return await ipcRenderer.invoke('set-window-mode', mode);
+  setWindowMode: async (mode, layout = 'horizontal') => {
+    return await ipcRenderer.invoke('set-window-mode', { mode, layout });
   },
 
   setWindowSide: async (side) => {
@@ -261,24 +307,25 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     return await ipcRenderer.invoke('set-window-opacity', opacity);
   },
 
+  readClipboardText: async () => {
+    return await ipcRenderer.invoke('clipboard:read-text');
+  },
+
   onShortcutAction: (callback) => {
-    const listener = (event, action) => callback(action);
+    const listener = (event, action, payload) => callback(action, payload);
     ipcRenderer.on('shortcut-action', listener);
     return () => ipcRenderer.removeListener('shortcut-action', listener);
   },
 
   /**
    * Resume Extraction
-   * Calls external API from main process (bypasses CSP)
+    * Runs only after the user selects a resume file.
    */
   extractResumeBuffer: async (fileData) => {
     return await ipcRenderer.invoke('extract-resume-buffer', fileData);
   },
   
-  /**
-   * Upload Resume (NEW)
-   * Uploads resume file and extracts content
-   */
+  /** Resume upload */
   uploadResume: async (uint8Array, filename) => {
     return await ipcRenderer.invoke('upload-resume', uint8Array, filename);
   },
@@ -292,17 +339,24 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   captureScreenshotOCR: async () => {
     return await ipcRenderer.invoke('capture-screenshot-ocr');
   },
+
+  checkWindowsOcrReadiness: async () => {
+    return await ipcRenderer.invoke('check-windows-ocr-readiness');
+  },
+
+  openWindowsSettings: (page) => {
+    ipcRenderer.send('open-windows-settings', page);
+  },
   
   // Whisper transcription
   transcribeAudio: (audioBuffer, language = 'en') => ipcRenderer.invoke('transcribe-audio', audioBuffer, language),
   
   /**
-   * System Audio Capture (ScreenCaptureKit)
-   * No BlackHole required - uses native macOS APIs
+   * Platform system-audio capture
    */
   systemAudio: {
     /**
-     * Check if Core Audio Tap is available
+     * Check if a system-audio provider is available
      */
     isAvailable: async () => {
       return await ipcRenderer.invoke('system-audio:is-available');

@@ -1,12 +1,13 @@
 {
   "name": "smartyai",
-  "version": "1.0.6",
+  "version": "1.0.9",
   "description": "AI-powered desktop assistant for important conversations",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
     "build": "electron-builder",
+    "prebuild:win": "node scripts/prepare-windows-whisper.js",
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
     "release:mac": "bash scripts/release-macos.sh",
@@ -17,12 +18,18 @@
     "test:capabilities": "electron scripts/verify-capability-manager.js",
     "test:platform": "node scripts/verify-platform-nodes.js",
     "test:audio": "node scripts/verify-audio-providers.js",
+    "test:windows": "node scripts/verify-windows-contracts.js",
+    "test:overlay-input": "node scripts/verify-overlay-input-limits.js",
+    "test:shortcuts": "node scripts/verify-shortcut-contracts.js",
+    "test:window-lifecycle": "node scripts/verify-window-lifecycle.js",
     "test:native-runtime": "node scripts/verify-native-runtime.js",
+    "test:recording": "node scripts/verify-recording-engine.js",
+    "test:backend-routing": "node scripts/verify-backend-routing.js",
     "test:glm-local": "electron scripts/verify-local-glm.js",
     "test:glm-latency": "electron scripts/verify-glm-latency.js",
     "test:server": "npm ci --prefix server && npm run check --prefix server && npm test --prefix server",
-    "test:ci": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:platform && npm run test:audio && npm run test:server",
-    "test:release": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:security && npm run test:capabilities && npm run test:platform && npm run test:audio && npm run test:native-runtime && npm run test:server"
+    "test:ci": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:backend-routing && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:server",
+    "test:release": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:security && npm run test:capabilities && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:native-runtime && npm run test:server"
   },
   "keywords": [
     "electron",
@@ -56,12 +63,11 @@
       "preload.js",
       "chat-service.js",
       "system-audio-capture.js",
-      "native-ocr/vision_ocr",
-      "native-whisper/whisper-cli",
-      "native-whisper/ggml-tiny.bin",
+      "build/icon.png",
+      "build/icon.ico",
       "public/**/*",
       "src/**/*",
-      "!public/**/*.backup*",
+      "!public/index-stt-only.html.backup*",
       "!native-audio/**/*.bak*",
       "!native-audio/build/**/*",
       "!native-audio/test*",
@@ -74,6 +80,21 @@
       "native-whisper/ggml-tiny.bin"
     ],
     "win": {
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "native-whisper/ggml-tiny.bin",
+          "to": "native-whisper/ggml-tiny.bin"
+        },
+        {
+          "from": "native-whisper-win",
+          "to": "native-whisper-win"
+        },
+        {
+          "from": "native-ocr/windows_ocr.ps1",
+          "to": "native-ocr/windows_ocr.ps1"
+        }
+      ],
       "requestedExecutionLevel": "asInvoker",
       "target": [
         {
@@ -98,6 +119,7 @@
       "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
     },
     "mac": {
+      "icon": "build/icon.icns",
       "files": [
         "swift-audio-helper-production.js",
         "native-audio/system_audio_capture",

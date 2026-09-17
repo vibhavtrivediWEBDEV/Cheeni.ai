@@ -138,8 +138,8 @@ export function resumeFromText(source: string): ATSResume {
 }
 
 export function introducesUnsupportedNumbers(suggestion: string, resume: ATSResume): boolean {
-  const sourceNumbers = new Set(resumeToText(resume).match(/\d+(?:\.\d+)?/g) ?? []);
-  return (suggestion.match(/\d+(?:\.\d+)?/g) ?? []).some((number) => !sourceNumbers.has(number));
+  const sourceNumbers = new Set((resumeToText(resume).match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
+  return (suggestion.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).some((number) => !sourceNumbers.has(number));
 }
 
 function normalizedWords(value: string) {

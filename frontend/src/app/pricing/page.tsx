@@ -1,13 +1,67 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Check } from "lucide-react";
+import { ShieldCheck, Sparkles } from "lucide-react";
+import { PricingPlans } from "@/components/pricing-plans";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getPlans } from "@/lib/api";
 
-export const metadata: Metadata = { title: "Pricing", description: "SmartyAI plans and message quotas. Current activation uses a manual development workflow.", alternates: { canonical: "/pricing" } };
+export const metadata: Metadata = {
+  title: "Pricing",
+  description: "Compare SmartyAI plans, daily AI credits, available interview tools, and clearly marked upcoming features.",
+  alternates: { canonical: "/pricing" },
+};
 
 export default async function PricingPage() {
   const plans = await getPlans();
-  return <main className="min-h-screen bg-ink text-paper"><SiteHeader /><section className="hero-grid px-5 py-20 text-center md:px-10 md:py-28"><p className="text-xs font-bold uppercase tracking-[.18em] text-gold">Pricing</p><h1 className="display-type mt-4 text-6xl font-semibold tracking-normal md:text-8xl">Simple access. Honest status.</h1><p className="mx-auto mt-6 max-w-2xl text-sm leading-7 text-[#aaa397]">Plans control server-side chat quota. Activation is currently a manual development operation, not a live card checkout or verified payment flow.</p></section><section className="px-5 pb-24 md:px-10"><div className="mx-auto grid max-w-[1200px] gap-px border border-white/10 bg-white/10 md:grid-cols-2 lg:grid-cols-4">{plans.length ? plans.map((plan) => <article key={plan.key} className="bg-[#11110f] p-7"><p className="text-xs font-bold uppercase tracking-[.14em] text-gold">{plan.name}</p><p className="display-type mt-6 text-5xl font-semibold">₹{plan.price}</p><p className="mt-2 text-xs text-[#817a6f]">{plan.durationDays} days</p><div className="my-6 h-px bg-white/10" /><p className="flex items-center gap-2 text-sm"><Check size={15} className="text-gold" />{plan.quota.toLocaleString()} chat messages</p><p className="mt-3 min-h-12 text-xs leading-5 text-[#918a7e]">{plan.description}</p><Link href="/register" className="mt-7 block border border-gold/50 px-4 py-3 text-center text-sm font-bold text-gold-bright">Create account</Link></article>) : <div className="col-span-full bg-[#11110f] p-8 text-center text-sm text-[#aaa397]">The plan service is currently unavailable. No purchase has been attempted.</div>}</div><p className="mx-auto mt-8 max-w-[1200px] border-l-2 border-gold pl-4 text-xs leading-5 text-[#8d867a]">Development note: selecting a plan from the authenticated dashboard calls the backend manual activation endpoint, which immediately records status as paid with provider “manual.” This is not production payment verification.</p></section><SiteFooter /></main>;
+  return (
+    <main className="grain min-h-screen bg-ink text-paper">
+      <div className="relative z-10"><SiteHeader /></div>
+      <section className="pricing-page-hero hero-grid">
+        <div className="pricing-hero-glow" aria-hidden="true" />
+        <span className="pricing-hero-spark spark-one" aria-hidden="true" />
+        <span className="pricing-hero-spark spark-two" aria-hidden="true" />
+        <div className="pricing-hero-content">
+          <p className="pricing-hero-kicker"><Sparkles size={14} /> Pricing</p>
+          <h1 className="display-type">Plan for the conversation <span>ahead.</span></h1>
+          <p>Choose the access window that fits your interviews. Available capabilities, action costs, and upcoming automation are separated clearly before checkout.</p>
+          <div className="pricing-hero-desk">
+            <div className="pricing-hero-desk-title"><small>Live plan desk</small><strong>Pick your runway.<br />Know what is ready.</strong></div>
+            <div><small>All plans</small><strong>Core conversation tools</strong></div>
+            <div><small>Usage model</small><strong>Credits + duration</strong></div>
+            <div><small>Activation</small><strong>Secure Razorpay checkout</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="home-pricing-section pricing-page-plans px-5 py-24 md:px-10 md:py-32">
+        <div className="mx-auto max-w-360">
+          <div className="home-pricing-heading">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-gold">Choose your access</p>
+              <h2 className="display-type mt-4 max-w-3xl text-5xl font-semibold leading-[.92] tracking-normal md:text-7xl">Same intelligence.<br /><span className="text-[#ffae55] italic">Your pace.</span></h2>
+            </div>
+            <p className="max-w-sm text-sm leading-6 text-[#918a7e]">The plan service supplies every price, duration, and credit allowance shown below.</p>
+          </div>
+          <PricingPlans plans={plans} />
+        </div>
+      </section>
+
+      <section className="pricing-trust-strip px-5 py-16 md:px-10">
+        <div className="mx-auto grid max-w-360 gap-px border border-white/10 bg-white/10 md:grid-cols-3">
+          {[
+            ["Clear daily credits", "Every action cost and daily allowance is visible before purchase."],
+            ["Verified checkout", "Plan access activates only after server-side Razorpay signature verification."],
+            ["Application allowances", "The ₹1,999 plan includes 20 Naukri and 10 LinkedIn applications; the ₹9,999 quarterly plan includes unlimited applications on both."],
+          ].map(([title, body]) => (
+            <article key={title} className="bg-[#11110f] p-6 md:p-8">
+              <ShieldCheck size={18} className="text-[#ffae55]" />
+              <h3 className="mt-6 text-sm font-bold">{title}</h3>
+              <p className="mt-2 text-xs leading-5 text-[#817a6f]">{body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+      <SiteFooter />
+    </main>
+  );
 }

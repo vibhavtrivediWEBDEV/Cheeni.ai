@@ -378,7 +378,8 @@ class CodeViewer {
 // Auto-inject styles on load
 if (typeof window !== 'undefined') {
   CodeViewer.injectStyles();
+  window.CodeViewer = CodeViewer;
 }
 
-// Export for use in HTML files
-window.CodeViewer = CodeViewer;
+// Export for module consumers such as the website demo.
+if (typeof module !== 'undefined') module.exports = CodeViewer;

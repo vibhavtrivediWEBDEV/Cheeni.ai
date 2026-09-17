@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 const secureStorage = require('./src/services/secureStorage');
+const { resolveBackendUrl } = require('./src/config/backend');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -22,12 +23,13 @@ const BEDROCK_MANTLE_ENDPOINT = process.env.BEDROCK_MANTLE_ENDPOINT || 'https://
 const BEDROCK_MODEL = process.env.BEDROCK_MODEL || 'zai.glm-5';
 const SMARTYAI_BACKEND_URL = process.env.SMARTYAI_BACKEND_URL;
 const SMARTYAI_BACKEND_TOKEN = process.env.SMARTYAI_BACKEND_TOKEN;
-const DEVELOPMENT_BACKEND_URL = 'http://localhost:8080';
-const PRODUCTION_BACKEND_URL = 'https://2s24z27j-8080.inc1.devtunnels.ms';
+const CHAT_REQUEST_TIMEOUT_MS = Number(process.env.CHAT_REQUEST_TIMEOUT_MS || 12_000);
 
 function getBackendUrl(value) {
-  const fallback = SMARTYAI_BACKEND_URL || (app.isPackaged ? PRODUCTION_BACKEND_URL : DEVELOPMENT_BACKEND_URL);
-  return value || fallback;
+  return resolveBackendUrl(value, {
+    environmentUrl: SMARTYAI_BACKEND_URL,
+    isPackaged: app.isPackaged
+  });
 }
 
 function getBackendConfiguration() {
@@ -71,12 +73,9 @@ function selectPriorHistory(conversationHistory, userMessage) {
     validatedHistory.pop();
   }
 
-  const isFollowUp = /^(why|how|explain|can you explain|tell me more|what about|and\b|also\b|then\b|trade-?offs?\b|give (?:me )?an example|more detail|in detail|what do you mean|how so)\b/i.test(userMessage.trim());
-  if (!isFollowUp) return [];
-
   const selectedHistory = [];
   let selectedCharacters = 0;
-  for (let index = validatedHistory.length - 1; index >= 0 && selectedHistory.length < 4; index -= 1) {
+  for (let index = validatedHistory.length - 1; index >= 0 && selectedHistory.length < 6; index -= 1) {
     const message = validatedHistory[index];
     if (selectedHistory.length > 0 && selectedCharacters + message.content.length > 6000) break;
     selectedHistory.unshift(message);
@@ -422,7 +421,7 @@ Match the depth to the candidate's real experience. The response must be easy to
  * @param {string} language - Selected language (en, hi, hinglish, pt, es, zh)
  * @returns {Promise<string>} - AI response
  */
-async function chatWithGLM(userMessage, conversationHistory = [], language = 'en') {
+async function chatWithGLM(userMessage, conversationHistory = [], language = 'en', action = 'chat') {
   try {
     const instantReply = getInstantConversationalReply(userMessage, language);
     if (instantReply) return instantReply;
@@ -433,10 +432,10 @@ async function chatWithGLM(userMessage, conversationHistory = [], language = 'en
     if (!useBackend && (app.isPackaged || !BEDROCK_MANTLE_API_KEY)) throw new Error('Chat service is not configured');
 
     const selectedHistory = selectPriorHistory(conversationHistory, userMessage);
-    const dynamicSystemPrompt = await buildSystemPrompt(language, userMessage);
-
-    // Add system prompt to guide GLM behavior
-    const messages = [{ role: 'system', content: dynamicSystemPrompt }, ...selectedHistory, { role: 'user', content: userMessage }];
+    const messages = [...selectedHistory, { role: 'user', content: userMessage }];
+    if (!useBackend) {
+      messages.unshift({ role: 'system', content: await buildSystemPrompt(language, userMessage) });
+    }
 
     console.log('Sending chat request with history length:', conversationHistory.length);
 
@@ -449,7 +448,9 @@ async function chatWithGLM(userMessage, conversationHistory = [], language = 'en
       endpoint,
       {
         model: BEDROCK_MODEL,
-        messages: messages,
+        messages,
+        language,
+        ...(useBackend ? { action } : {}),
         temperature: 0.2,
         max_tokens: 500,
         thinking: { type: 'disabled' },
@@ -458,7 +459,8 @@ async function chatWithGLM(userMessage, conversationHistory = [], language = 'en
       {
         headers: useBackend
           ? { 'X-Tunnel-Skip-Anti-Phishing-Page': 'true', 'x-api-key': token, 'Content-Type': 'application/json' }
-          : { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+          : { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        timeout: CHAT_REQUEST_TIMEOUT_MS
       }
     );
 
@@ -483,6 +485,8 @@ async function chatWithGLM(userMessage, conversationHistory = [], language = 'en
       
       if (status === 401) {
         throw new Error('Chat service authentication failed');
+      } else if (status === 402) {
+        throw new Error(data.error?.message || 'Purchase an active plan to continue');
       } else if (status === 429) {
         throw new Error('Rate limit exceeded. Please wait a moment and try again.');
       } else if (status === 400) {
@@ -529,8 +533,15 @@ async function testConnection() {
  * @param {string} userMessage - User's message
  * @param {Function} onChunk - Callback for each chunk of response
  * @param {Array} conversationHistory - Previous messages for context
+ * @param {string} language - Selected language
+ * @param {AbortSignal} [abortSignal] - Optional abort signal for cancellation
  */
-async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [], language = 'en') {
+async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [], language = 'en', abortSignal, action = 'chat') {
+  // Check if already aborted
+  if (abortSignal?.aborted) {
+    throw new Error('AbortError');
+  }
+
   const instantReply = getInstantConversationalReply(userMessage, language);
   if (instantReply) {
     onChunk(instantReply);
@@ -543,30 +554,55 @@ async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [],
   if (!useBackend && (app.isPackaged || !BEDROCK_MANTLE_API_KEY)) throw new Error('Chat service is not configured');
 
   const selectedHistory = selectPriorHistory(conversationHistory, userMessage);
-  const dynamicSystemPrompt = await buildSystemPrompt(language, userMessage);
-  const messages = [{ role: 'system', content: dynamicSystemPrompt }, ...selectedHistory, { role: 'user', content: userMessage }];
+  const messages = [...selectedHistory, { role: 'user', content: userMessage }];
+  if (!useBackend) {
+    messages.unshift({ role: 'system', content: await buildSystemPrompt(language, userMessage) });
+  }
 
   const endpoint = useBackend
     ? getBackendChatEndpoint(backend.url)
     : `${BEDROCK_MANTLE_ENDPOINT}/chat/completions`;
   const token = useBackend ? (backend.apiKey || backend.token) : BEDROCK_MANTLE_API_KEY;
+  const requestStartedAt = Date.now();
+  let firstChunkLogged = false;
   let buffered = '';
   let completeResponse = '';
-  const response = await axios.post(endpoint, {
-    model: BEDROCK_MODEL,
-    messages,
-    temperature: 0.2,
-    max_tokens: 500,
-    thinking: { type: 'disabled' },
-    stream: true
-  }, {
-    headers: useBackend
-      ? { 'X-Tunnel-Skip-Anti-Phishing-Page': 'true', 'x-api-key': token, 'Content-Type': 'application/json' }
-      : { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-    responseType: 'stream'
-  });
+
+  let response;
+  try {
+    response = await axios.post(endpoint, {
+      model: BEDROCK_MODEL,
+      messages,
+      language,
+      ...(useBackend ? { action } : {}),
+      temperature: 0.2,
+      max_tokens: 500,
+      thinking: { type: 'disabled' },
+      stream: true
+    }, {
+      headers: useBackend
+        ? { 'X-Tunnel-Skip-Anti-Phishing-Page': 'true', 'x-api-key': token, 'Content-Type': 'application/json' }
+        : { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      responseType: 'stream',
+      signal: abortSignal,
+      timeout: CHAT_REQUEST_TIMEOUT_MS
+    });
+  } catch (error) {
+    if (error.response?.status === 402) {
+      throw new Error(error.response.data?.error?.message || 'Purchase an active plan to continue');
+    }
+    if (error.response?.status === 401) throw new Error('Chat service authentication failed');
+    if (error.response?.status === 429) throw new Error('Daily credit limit reached');
+    throw error;
+  }
 
   for await (const chunk of response.data) {
+    // Check abort signal during streaming
+    if (abortSignal?.aborted) {
+      response.data.destroy();
+      throw new Error('AbortError');
+    }
+
     buffered += chunk.toString('utf8');
     const events = buffered.split(/\r?\n\r?\n/);
     buffered = events.pop() || '';
@@ -579,6 +615,10 @@ async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [],
       const payload = JSON.parse(data);
       const content = payload?.choices?.[0]?.delta?.content;
       if (typeof content === 'string' && content) {
+        if (!firstChunkLogged) {
+          firstChunkLogged = true;
+          console.log(`GLM first chunk received in ${Date.now() - requestStartedAt}ms`);
+        }
         completeResponse += content;
         onChunk(content);
       }
@@ -586,6 +626,7 @@ async function chatWithGLMStream(userMessage, onChunk, conversationHistory = [],
   }
 
   if (!completeResponse.trim()) throw new Error('AI provider returned an empty stream');
+  console.log(`GLM stream completed in ${Date.now() - requestStartedAt}ms`);
   return completeResponse;
 }
 

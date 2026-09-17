@@ -1,37 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, Cloud, FileText, RefreshCw } from "lucide-react";
+import { RefreshCw, Save } from "lucide-react";
 import { PageHeading } from "@/components/dashboard-ui";
-import { apiRequest, type JsonValue, type ProfileContext } from "@/lib/api";
-
-function formatLabel(value: string) {
-  return value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function formatDate(value: string | null) {
-  if (!value) return "Not synced";
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-
-function DataValue({ value }: { value: JsonValue }) {
-  if (value === null || value === "") return <span className="text-[#625d55]">Not provided</span>;
-  if (Array.isArray(value)) {
-    if (!value.length) return <span className="text-[#625d55]">None</span>;
-    return <div className="grid gap-2">{value.map((item, index) => <div key={index} className="border-l border-white/10 pl-4"><DataValue value={item} /></div>)}</div>;
-  }
-  if (typeof value === "object") {
-    const entries = Object.entries(value);
-    if (!entries.length) return <span className="text-[#625d55]">None</span>;
-    return <dl className="grid gap-4">{entries.map(([key, item]) => <div key={key}><dt className="mb-1 text-[10px] font-bold uppercase tracking-[.12em] text-[#777066]">{formatLabel(key)}</dt><dd className="text-sm leading-6 text-[#d6cfc3]"><DataValue value={item} /></dd></div>)}</dl>;
-  }
-  return <span className="whitespace-pre-wrap wrap-break-word">{String(value)}</span>;
-}
+import { ProfileReadme } from "@/components/profile-readme";
+import { useAuth } from "@/components/auth-provider";
+import { apiRequest, type ProfileContext } from "@/lib/api";
 
 export default function ContextPage() {
+  const { user } = useAuth();
   const [context, setContext] = useState<ProfileContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   async function loadContext() {
     setLoading(true);
@@ -39,6 +22,7 @@ export default function ContextPage() {
     try {
       const result = await apiRequest<{ context: ProfileContext }>("/api/profile/context");
       setContext(result.context);
+      setInstructions(result.context.customInstructions || "");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to load your profile");
     } finally {
@@ -49,11 +33,29 @@ export default function ContextPage() {
   useEffect(() => {
     let active = true;
     apiRequest<{ context: ProfileContext }>("/api/profile/context")
-      .then((result) => { if (active) setContext(result.context); })
+      .then((result) => { if (active) { setContext(result.context); setInstructions(result.context.customInstructions || ""); } })
       .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "Unable to load your profile"); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
-  return <><div className="flex max-w-5xl items-start justify-between gap-4"><PageHeading eyebrow="User profile" title="Your interview context" description="Resume extraction and job-description data synced by your SmartyAI desktop app." /><button type="button" onClick={loadContext} disabled={loading} title="Refresh profile" className="mt-6 grid h-10 w-10 shrink-0 place-items-center border border-white/15 text-[#aaa397] hover:text-white disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""} /></button></div>{error && <p role="alert" className="mb-5 max-w-5xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-300">{error}</p>}{loading && !context ? <div className="max-w-5xl border border-white/10 bg-[#12120f] p-8 text-sm text-[#8f887d]">Loading profile data...</div> : <div className="grid max-w-5xl gap-5"><section className="border border-white/10 bg-[#12120f]"><div className="flex flex-col gap-3 border-b border-white/10 p-6 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText className="text-gold" size={20} /><div><h2 className="font-bold">Extracted resume</h2><p className="mt-1 text-xs text-[#777066]">{context?.resume ? `Synced ${formatDate(context.resume.syncedAt)}` : "No resume has been synced"}</p></div></div>{context?.resume?.source && <span className="flex items-center gap-2 text-[11px] text-[#777066]"><Cloud size={14} />{context.resume.source}</span>}</div><div className="p-6 md:p-8">{context?.resume ? <DataValue value={context.resume.data} /> : <p className="text-sm leading-6 text-[#8f887d]">Upload a resume in the desktop app while signed in. The complete extraction response will appear here.</p>}</div></section><section className="border border-white/10 bg-[#12120f]"><div className="flex items-center gap-3 border-b border-white/10 p-6"><BriefcaseBusiness className="text-gold" size={20} /><div><h2 className="font-bold">Job description</h2><p className="mt-1 text-xs text-[#777066]">{context?.jobDescription ? `Synced ${formatDate(context.jobDescription.syncedAt)}` : "No job description has been synced"}</p></div></div><div className="p-6 md:p-8">{context?.jobDescription ? <p className="whitespace-pre-wrap text-sm leading-7 text-[#d6cfc3]">{context.jobDescription.text}</p> : <p className="text-sm leading-6 text-[#8f887d]">Add a target job description in the desktop app to make it available in this account.</p>}</div></section></div>}</>;
+  async function saveInstructions() {
+    setSaving(true); setNotice(""); setError("");
+    try {
+      await apiRequest("/api/profile/instructions", { method: "PUT", body: JSON.stringify({ customInstructions: instructions }) });
+      setNotice("Response preferences saved.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to save response preferences");
+    } finally { setSaving(false); }
+  }
+
+  return <div className="max-w-295">
+    <div className="flex items-start justify-between gap-4">
+      <PageHeading eyebrow="User profile" title="Your professional story" description="A living profile built from the experience and context you have shared with SmartyAI." />
+      <button type="button" onClick={loadContext} disabled={loading} title="Refresh profile" aria-label="Refresh profile" className="mt-6 grid h-10 w-10 shrink-0 place-items-center border border-white/15 text-[#aaa397] hover:border-gold/40 hover:text-gold disabled:opacity-50"><RefreshCw size={17} className={loading ? "animate-spin" : ""} /></button>
+    </div>
+    {error && <p role="alert" className="mb-5 border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-300">{error}</p>}
+    <section className="mb-6 border border-white/10 bg-[#12120f] p-6 md:p-8"><p className="text-xs font-bold uppercase tracking-[.13em] text-gold">Custom AI behavior</p><h2 className="mt-3 text-xl font-bold">Response preferences</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-[#8f887d]">Set how answers should sound for behavioral, technical, or other interview questions. Factuality and safety rules always remain active.</p><textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} maxLength={2000} rows={6} placeholder="Example: Use STAR structure for behavioral answers. For coding questions, start with the approach, then provide concise Java code and complexity." className="mt-5 w-full resize-y border border-white/15 bg-black/20 p-4 text-sm leading-6 text-[#d8d1c4] outline-none focus:border-gold/60" /><div className="mt-3 flex items-center justify-between gap-4"><span className="text-xs text-[#777066]">{instructions.length}/2000</span><button type="button" onClick={saveInstructions} disabled={saving} className="flex items-center gap-2 border border-gold/50 px-4 py-2 text-xs font-bold text-gold disabled:opacity-50"><Save size={14} />{saving ? "Saving" : "Save preferences"}</button></div>{notice && <p role="status" className="mt-3 text-xs text-gold">{notice}</p>}</section>
+    {loading && !context ? <div className="border border-white/10 bg-[#12120f] p-8 text-sm text-[#8f887d]">Loading your professional story...</div> : context && user ? <ProfileReadme account={user} context={context} /> : null}
+  </div>;
 }

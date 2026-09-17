@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Setup Backend Config</title>
+</head>
+<body>
+    <h1>Configure SmartyAI Backend</h1>
+    <p>This will save the localhost backend configuration to the app.</p>
+    <button onclick="saveConfig()">Save Configuration</button>
+    <div id="result"></div>
+
+    <script>
+        async function saveConfig() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                resultDiv.innerHTML = 'Saving configuration...';
+                
+                const url = 'http://localhost:8080';
+                const apiKey = '4c794ea0e7e92fc3de2d728a4d7cadcf6da04832fc74821b';
+                
+                const result = await window.overlayAPI.saveBackendConfig(url, apiKey);
+                
+                if (result.success) {
+                    resultDiv.innerHTML = '<span style="color: green;">✅ Configuration saved successfully!</span><br><br>Backend URL: ' + url + '<br>You can now close this page and use the chat.';
+                } else {
+                    resultDiv.innerHTML = '<span style="color: red;">❌ Failed to save: ' + result.error + '</span>';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = '<span style="color: red;">❌ Error: ' + error.message + '</span>';
+            }
+        }
+    </script>
+</body>
+</html>

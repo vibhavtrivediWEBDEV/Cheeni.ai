@@ -44,6 +44,15 @@ const GRANT_TEST_PLAN_ON_REGISTRATION = process.env.GRANT_TEST_PLAN_ON_REGISTRAT
 const CLIENT_ID = process.env.CLIENT_ID || '';
 const CLIENT_SECRET = process.env.CLIENT_SECRET || 'smartyai-default-otp-secret';
 const workspaceRoot = path.resolve(serverDirectory, '..');
+const downloadsDirectory = path.resolve(process.env.DOWNLOADS_DIR || path.join(workspaceRoot, 'dist'));
+const latestDownloads = Object.freeze({
+  mac: 'SmartyAI-1.0.7-mac-arm64-internal.dmg',
+  windows: 'SmartyAI-Setup-1.0.7-x64.exe'
+});
+const latestDownloadUrls = Object.freeze({
+  mac: String(process.env.MAC_DOWNLOAD_URL || '').trim(),
+  windows: String(process.env.WINDOWS_DOWNLOAD_URL || '').trim()
+});
 const MAX_RESUME_CONTEXT_BYTES = 5 * 1024 * 1024;
 const MAX_JOB_DESCRIPTION_BYTES = 512 * 1024;
 const MAX_ATS_DRAFT_BYTES = 2 * 1024 * 1024;
@@ -132,7 +141,35 @@ app.use(express.json({
     if (request.originalUrl === '/api/payment/webhook') request.rawBody = Buffer.from(buffer);
   }
 }));
-app.use('/downloads', express.static(path.join(workspaceRoot, 'dist'), {
+
+app.get('/api/downloads/latest/:platform', (request, response) => {
+  const fileName = latestDownloads[request.params.platform];
+  if (!fileName) return response.status(404).json({ error: 'Download is not available for this platform' });
+
+  const publicUrl = latestDownloadUrls[request.params.platform];
+  if (publicUrl) {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(publicUrl);
+    } catch {
+      return response.status(503).json({ error: 'Download URL is invalid' });
+    }
+    if (parsedUrl.protocol !== 'https:') {
+      return response.status(503).json({ error: 'Download URL must use HTTPS' });
+    }
+    response.set('Cache-Control', 'public, max-age=300');
+    return response.redirect(302, parsedUrl.href);
+  }
+
+  return response.download(path.join(downloadsDirectory, fileName), fileName, error => {
+    if (!error || response.headersSent) return;
+    response.status(error.code === 'ENOENT' ? 404 : 500).json({
+      error: error.code === 'ENOENT' ? 'Download file is not available' : 'Download failed'
+    });
+  });
+});
+
+app.use('/downloads', express.static(downloadsDirectory, {
   fallthrough: false,
   index: false
 }));
@@ -170,6 +207,7 @@ const userSchema = new mongoose.Schema({
   apiKey: { type: String, unique: true, sparse: true, default: null },
   planKey: { type: String, enum: Object.keys(PLANS), default: 'trial' },
   planExpiresAt: { type: Date, default: null },
+  trialPurchasedAt: { type: Date, default: null },
   creditsUsed: { type: Number, default: 0 },
   creditDay: { type: String, default: '' },
   atsOptimizationsUsed: { type: Number, default: 0 },
@@ -235,6 +273,29 @@ paymentSchema.index({ userId: 1, createdAt: -1 });
 paymentSchema.index({ status: 1 });
 
 const Payment = mongoose.models.Payment || mongoose.model('Payment', paymentSchema);
+
+async function hasPurchasedTrial(user) {
+  if (!user) return false;
+  if (user.trialPurchasedAt) return true;
+  if (user.payment?.status === 'paid' && user.payment?.planKey === 'trial') {
+    user.trialPurchasedAt = user.payment.paidAt || new Date();
+    await saveUser(user);
+    return true;
+  }
+  if (mongoose.connection.readyState !== 1) return false;
+
+  const paidTrial = await Payment.findOne({ userId: user._id, planKey: 'trial', status: 'paid' })
+    .select('paidAt')
+    .sort({ paidAt: 1 })
+    .lean()
+    .exec();
+  if (!paidTrial) return false;
+
+  user.trialPurchasedAt = paidTrial.paidAt || new Date();
+  await saveUser(user);
+  return true;
+}
+
 const paymentEventSchema = new mongoose.Schema({
   eventId: { type: String, required: true, unique: true },
   type: { type: String, required: true, index: true },
@@ -1108,6 +1169,7 @@ app.post('/api/auth/register', async (request, response) => {
     });
 
     const token = createAccessToken(user);
+    const trialPurchased = await hasPurchasedTrial(user);
     sendJson(response, 200, {
       success: true,
       token,
@@ -1117,6 +1179,8 @@ app.post('/api/auth/register', async (request, response) => {
         email: user.email,
         name: user.name,
         plan: user.planKey,
+        planExpiresAt: user.planExpiresAt || null,
+        trialPurchased,
         apiKey: user.apiKey,
         ...usageSummary(user),
         isAdmin: isAdminUser(user),
@@ -1159,6 +1223,7 @@ app.post('/api/auth/login', async (request, response) => {
     await saveUser(user);
 
     const token = createAccessToken(user);
+    const trialPurchased = await hasPurchasedTrial(user);
     sendJson(response, 200, {
       success: true,
       token,
@@ -1168,6 +1233,8 @@ app.post('/api/auth/login', async (request, response) => {
         email: user.email,
         name: user.name,
         plan: user.planKey,
+        planExpiresAt: user.planExpiresAt || null,
+        trialPurchased,
         apiKey: user.apiKey,
         ...usageSummary(user),
         isAdmin: isAdminUser(user),
@@ -1206,12 +1273,15 @@ app.get('/api/auth/me', async (request, response) => {
       return;
     }
 
+    const trialPurchased = await hasPurchasedTrial(user);
     sendJson(response, 200, {
       user: {
         id: user._id,
         email: user.email,
         name: user.name,
         plan: user.planKey,
+        planExpiresAt: user.planExpiresAt || null,
+        trialPurchased,
         apiKey: user.apiKey,
         payment: user.payment || {
           status: 'pending',
@@ -1471,9 +1541,19 @@ async function fulfillPayment(orderId, paymentId, signature = null) {
         return;
       }
 
+      if (plan.key === 'trial') {
+        const priorPaidTrial = await Payment.exists({
+          _id: { $ne: payment._id },
+          userId: payment.userId,
+          planKey: 'trial',
+          status: 'paid'
+        }).session(session);
+        if (priorPaidTrial) throw new Error('TRIAL_ALREADY_PURCHASED');
+      }
+
       const paidAt = new Date();
       const expiresAt = new Date(paidAt.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
-      await User.updateOne({ _id: payment.userId }, {
+      const userUpdate = {
         planKey: plan.key,
         planExpiresAt: expiresAt,
         creditsUsed: 0,
@@ -1488,7 +1568,14 @@ async function fulfillPayment(orderId, paymentId, signature = null) {
           paidAt,
           receiptId: orderId
         }
-      }, { session });
+      };
+      if (plan.key === 'trial') userUpdate.trialPurchasedAt = paidAt;
+      const userUpdateResult = await User.updateOne(
+        plan.key === 'trial' ? { _id: payment.userId, trialPurchasedAt: null } : { _id: payment.userId },
+        userUpdate,
+        { session }
+      );
+      if (plan.key === 'trial' && userUpdateResult.matchedCount !== 1) throw new Error('TRIAL_ALREADY_PURCHASED');
       payment.razorpayPaymentId = paymentId;
       payment.razorpaySignature = signature;
       payment.status = 'paid';
@@ -1510,6 +1597,15 @@ app.post('/api/payment/create-order', async (request, response) => {
     const requestedAmount = Number(request.body?.amount);
     if (!Number.isInteger(requestedAmount) || requestedAmount !== plan.price) {
       return sendJson(response, 400, { error: { message: 'Invalid payment amount' } });
+    }
+    if (plan.key === 'trial' && await hasPurchasedTrial(user)) {
+      return sendJson(response, 409, { error: { message: 'The ₹10 trial can only be purchased once per account.' } });
+    }
+    const hasActivePlan = user.planKey === plan.key
+      && user.planExpiresAt
+      && new Date(user.planExpiresAt).getTime() > Date.now();
+    if (hasActivePlan) {
+      return sendJson(response, 409, { error: { message: 'This plan is already active. You can purchase it again after it expires.' } });
     }
     if (!razorpay) return sendJson(response, 503, { error: { message: 'Payment gateway is not configured' } });
     if (mongoose.connection.readyState !== 1) return sendJson(response, 503, { error: { message: 'Payment storage is unavailable' } });
@@ -1562,6 +1658,9 @@ app.post('/api/payment/verify', async (request, response) => {
     if (receivedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(receivedSignature, expectedSignature)) {
       return sendJson(response, 400, { error: { message: 'Payment signature verification failed' } });
     }
+    if (payment.planKey === 'trial' && payment.status !== 'paid' && await hasPurchasedTrial(user)) {
+      return sendJson(response, 409, { error: { message: 'The ₹10 trial can only be purchased once per account.' } });
+    }
 
     const fulfillment = await fulfillPayment(orderId, paymentId, signature);
     sendJson(response, 200, {
@@ -1573,6 +1672,7 @@ app.post('/api/payment/verify', async (request, response) => {
     });
   } catch (error) {
     if (error.message === 'UNAUTHORIZED') return sendJson(response, 401, { error: { message: 'Unauthorized' } });
+    if (error.message === 'TRIAL_ALREADY_PURCHASED') return sendJson(response, 409, { error: { message: 'The ₹10 trial can only be purchased once per account.' } });
     console.error('Payment verification failed', error);
     sendJson(response, 500, { error: { message: 'Unable to verify payment. Contact support if money was deducted.' } });
   }

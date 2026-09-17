@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Account, apiRequest, clearAccessToken, getAccessToken } from "@/lib/api";
+import { Account, apiRequest, clearAccessToken, getAccessToken, normalizeAccount } from "@/lib/api";
 
 type AuthContextValue = {
   user: Account | null;
@@ -25,8 +25,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const payload = await apiRequest<{ user: Account }>("/api/auth/me");
-      setUser(payload.user);
+      const payload = await apiRequest<{ user: Partial<Account> }>("/api/auth/me");
+      setUser(normalizeAccount(payload.user));
     } catch {
       clearAccessToken();
       setUser(null);
@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        const payload = await apiRequest<{ user: Account }>("/api/auth/me");
-        if (active) setUser(payload.user);
+        const payload = await apiRequest<{ user: Partial<Account> }>("/api/auth/me");
+        if (active) setUser(normalizeAccount(payload.user));
       } catch {
         clearAccessToken();
         if (active) setUser(null);

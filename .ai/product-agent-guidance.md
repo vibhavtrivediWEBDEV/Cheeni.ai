@@ -35,7 +35,7 @@ Core workflows:
 - Production provider credentials never ship in the Electron client.
 - Permissions are requested from onboarding or direct user actions, not probed automatically at startup.
 - Screen-capture protection is best effort and must not be marketed as guaranteed invisibility.
-- macOS 13+ supports the bundled OCR, Whisper, and ScreenCaptureKit paths. Windows gaps must remain visible and fail gracefully.
+- macOS 13+ supports the bundled OCR, Whisper, and ScreenCaptureKit paths. Windows OCR uses installed operating-system language packs; unavailable runtimes or languages must remain visible and fail gracefully.
 
 ## Product Quality Priorities
 

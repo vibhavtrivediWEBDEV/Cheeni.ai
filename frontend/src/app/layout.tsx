@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
+import { Manrope, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -7,10 +7,9 @@ const manrope = Manrope({
   subsets: ["latin"],
 });
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -18,15 +17,20 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   ),
   title: {
-    default: "SmartyAI | Conversation intelligence, in the moment",
+    default: "SmartyAI Demo | Conversation workspace preview",
     template: "%s | SmartyAI",
   },
   description:
-    "A privacy-conscious desktop conversation assistant with contextual AI, a multi-display overlay, and local macOS transcription and OCR.",
+    "An interactive, non-production preview of the intended SmartyAI conversation workspace.",
   alternates: { canonical: "/" },
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
   openGraph: {
-    title: "SmartyAI",
-    description: "Conversation intelligence, in the moment.",
+    title: "SmartyAI Demo",
+    description: "Interactive product preview. Do not submit sensitive data.",
     type: "website",
     siteName: "SmartyAI",
   },
@@ -36,9 +40,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}
+      className={`${manrope.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="luxury-app min-h-full">
+        {children}
+      </body>
     </html>
   );
 }

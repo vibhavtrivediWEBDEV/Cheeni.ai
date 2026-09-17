@@ -50,6 +50,10 @@
             margin-bottom: 40px;
             position: relative;
         }
+
+        body:has(#step-5.active) .step-progress {
+            display: none;
+        }
         
         .step-progress::before {
             content: '';
@@ -286,28 +290,6 @@
             color: #6ee7b7;
         }
 
-        .shortcut-list {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 10px 20px;
-            margin: 24px 0;
-            text-align: left;
-            color: rgba(255, 255, 255, 0.78);
-            font-size: 13px;
-        }
-
-        .shortcut-list kbd {
-            min-width: 58px;
-            padding: 4px 8px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-bottom-color: rgba(255, 255, 255, 0.35);
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            color: white;
-            font: 600 12px ui-monospace, monospace;
-            text-align: center;
-        }
-
         @media (max-width: 600px), (max-height: 700px) {
             body {
                 overflow-y: auto;
@@ -353,15 +335,6 @@
                 margin-top: 16px;
             }
 
-            .shortcut-list {
-                gap: 6px 12px;
-                margin: 14px 0;
-            }
-
-            body:has(#step-5.active) .step-progress {
-                display: none;
-            }
-
             #step-5 .ready-icon {
                 font-size: 42px !important;
                 margin-bottom: 8px !important;
@@ -392,10 +365,987 @@
             display: block;
         }
     </style>
+    <style>
+        :root {
+            --ink: #090a0c;
+            --panel: rgba(16, 17, 19, 0.96);
+            --panel-soft: rgba(255, 255, 255, 0.045);
+            --line: rgba(255, 255, 255, 0.11);
+            --line-strong: rgba(215, 185, 116, 0.42);
+            --gold: #d7b974;
+            --gold-bright: #f0d99f;
+            --ivory: #f6f1e7;
+            --muted: #a6a29a;
+            --success: #70c69a;
+            --danger: #ef8e85;
+        }
+
+        html,
+        body {
+            min-width: 320px;
+            min-height: 100%;
+            background: transparent;
+            color: var(--ivory);
+        }
+
+        body {
+            overflow: hidden;
+            -webkit-app-region: drag;
+        }
+
+        .container {
+            position: relative;
+            justify-content: flex-start;
+            padding: 12px;
+            overflow: auto;
+            background:
+                radial-gradient(circle at 18% 0%, rgba(215, 185, 116, 0.10), transparent 34%),
+                linear-gradient(145deg, rgba(21, 22, 24, 0.98), rgba(7, 8, 10, 0.99));
+            scrollbar-width: thin;
+            scrollbar-color: rgba(215, 185, 116, 0.35) transparent;
+        }
+
+        .wizard-card {
+            position: relative;
+            width: min(100%, 720px);
+            margin: auto;
+            padding: 68px 42px 36px;
+            border: 1px solid var(--line-strong);
+            border-radius: 8px;
+            background:
+                linear-gradient(135deg, rgba(255, 255, 255, 0.045), transparent 42%),
+                var(--panel);
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.62), inset 0 1px rgba(255, 255, 255, 0.08);
+            -webkit-app-region: no-drag;
+        }
+
+        .wizard-chrome {
+            position: absolute;
+            inset: 0 0 auto;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 14px 0 18px;
+            border-bottom: 1px solid var(--line);
+            color: var(--gold-bright);
+            -webkit-app-region: drag;
+        }
+
+        .wizard-brand {
+            font: 600 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .wizard-window-actions {
+            display: flex;
+            gap: 6px;
+            -webkit-app-region: no-drag;
+        }
+
+        .wizard-window-button {
+            width: 30px;
+            height: 28px;
+            padding: 0;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--muted);
+            cursor: pointer;
+            -webkit-app-region: no-drag;
+        }
+
+        .wizard-window-button:hover {
+            border-color: var(--line-strong);
+            color: var(--ivory);
+            background: rgba(215, 185, 116, 0.09);
+        }
+
+        .wizard-close-button:hover {
+            border-color: #ef4444;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.15);
+        }
+
+        .step-progress {
+            margin-bottom: 32px;
+        }
+
+        .step-progress::before {
+            top: 15px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(215, 185, 116, 0.35), transparent);
+        }
+
+        .step-circle {
+            width: 30px;
+            height: 30px;
+            border: 1px solid var(--line);
+            background: #141517;
+            color: var(--muted);
+            font: 600 12px/1 ui-monospace, monospace;
+        }
+
+        .step-item.active .step-circle,
+        .step-item.completed .step-circle {
+            border-color: var(--gold);
+            background: var(--gold);
+            color: #17130b;
+            box-shadow: 0 0 0 4px rgba(215, 185, 116, 0.10);
+        }
+
+        .step-label,
+        .step-item.active .step-label,
+        .step-item.completed .step-label {
+            color: var(--muted);
+            font-size: 9px;
+            letter-spacing: 1px;
+        }
+
+        .step-item.active .step-label {
+            color: var(--gold-bright);
+        }
+
+        .content-card {
+            margin-bottom: 24px;
+        }
+
+        .step-number {
+            margin-bottom: 10px;
+            color: var(--gold);
+            font-size: 10px;
+            letter-spacing: 2px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+            color: var(--ivory);
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(26px, 7vw, 36px);
+            font-weight: 500;
+            letter-spacing: 0;
+        }
+
+        .subtitle {
+            color: var(--muted);
+        }
+
+        .permission-items {
+            gap: 8px;
+            margin: 22px 0;
+        }
+
+        .permission-item,
+        .permission-decision {
+            min-width: 0;
+            padding: 13px 14px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: var(--panel-soft);
+        }
+
+        .permission-item.checking {
+            border-color: var(--line-strong);
+            background: rgba(215, 185, 116, 0.07);
+        }
+
+        .permission-item.granted {
+            border-color: rgba(112, 198, 154, 0.42);
+            background: rgba(112, 198, 154, 0.07);
+        }
+
+        .permission-item.denied {
+            border-color: rgba(239, 142, 133, 0.42);
+            background: rgba(239, 142, 133, 0.07);
+        }
+
+        .perm-icon {
+            width: 30px;
+            font-size: 20px;
+            filter: grayscale(0.35);
+        }
+
+        .perm-info {
+            min-width: 0;
+        }
+
+        .perm-title {
+            color: var(--ivory);
+        }
+
+        .perm-desc {
+            color: var(--muted);
+            line-height: 1.45;
+        }
+
+        .btn {
+            min-height: 38px;
+            margin: 0;
+            padding: 10px 20px;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            font-size: 13px;
+            letter-spacing: 0;
+        }
+
+        .btn-primary {
+            border-color: var(--gold);
+            background: var(--gold);
+            color: #17130b;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--gold-bright);
+            box-shadow: 0 8px 24px rgba(215, 185, 116, 0.18);
+        }
+
+        .btn-secondary {
+            border-color: var(--line);
+            background: rgba(255, 255, 255, 0.045);
+            color: var(--ivory);
+        }
+
+        .button-group {
+            flex-wrap: wrap;
+            margin-top: 22px;
+        }
+
+        #upload-zone,
+        #file-info,
+        #resume-error,
+        #step-5 > div:nth-of-type(3) {
+            border-radius: 6px !important;
+        }
+
+        #upload-zone {
+            padding: 28px !important;
+            border-color: rgba(215, 185, 116, 0.28) !important;
+            background: rgba(215, 185, 116, 0.035);
+        }
+
+        #jd-input,
+        #language-input,
+        #backend-url-input,
+        #backend-api-key-input,
+        #backend-email-input,
+        #backend-password-input {
+            border-color: var(--line) !important;
+            border-radius: 5px !important;
+            background: rgba(0, 0, 0, 0.28) !important;
+            color: var(--ivory) !important;
+        }
+
+        #jd-input:focus,
+        #language-input:focus,
+        #backend-url-input:focus,
+        #backend-api-key-input:focus,
+        #backend-email-input:focus,
+        #backend-password-input:focus {
+            border-color: var(--gold) !important;
+        }
+
+        .connection-panel {
+            margin: 18px 0;
+            padding: 24px;
+            border: 1px solid rgba(240, 217, 159, 0.28);
+            border-radius: 8px;
+            background:
+                linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.018) 42%),
+                rgba(8, 9, 10, 0.72);
+            box-shadow:
+                0 24px 55px rgba(0, 0, 0, 0.34),
+                inset 0 1px rgba(255, 255, 255, 0.08),
+                inset 0 0 0 1px rgba(215, 185, 116, 0.035);
+            backdrop-filter: blur(22px) saturate(120%);
+            -webkit-backdrop-filter: blur(22px) saturate(120%);
+            text-align: left;
+        }
+
+        .connection-panel h2 {
+            margin-bottom: 6px;
+            color: var(--ivory);
+            font: 500 20px/1.25 Georgia, "Times New Roman", serif;
+        }
+
+        .connection-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin: 20px 0 16px;
+        }
+
+        .connection-option {
+            min-height: 76px;
+            padding: 14px 16px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.22));
+            color: var(--muted);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+        }
+
+        .connection-option strong {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--ivory);
+            font-size: 13px;
+        }
+
+        .connection-option span {
+            font-size: 11px;
+            line-height: 1.35;
+        }
+
+        .connection-option.active,
+        .connection-option:hover {
+            border-color: rgba(240, 217, 159, 0.72);
+            background: linear-gradient(145deg, rgba(215, 185, 116, 0.16), rgba(215, 185, 116, 0.06));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), 0 10px 24px rgba(0, 0, 0, 0.20);
+        }
+
+        .connection-option:hover {
+            transform: translateY(-1px);
+        }
+
+        .connection-form {
+            display: none;
+        }
+
+        .connection-form.active {
+            display: block;
+        }
+
+        .connection-form input {
+            width: 100%;
+            min-height: 48px;
+            margin-bottom: 10px;
+            padding: 0 15px;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 6px !important;
+            outline: none;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(14, 15, 17, 0.62)) !important;
+            box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.24);
+            color: var(--ivory) !important;
+            font: 500 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif !important;
+            transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+        }
+
+        .connection-form input::placeholder {
+            color: #7f7b74;
+        }
+
+        .connection-form input:focus {
+            border-color: rgba(240, 217, 159, 0.78) !important;
+            background: rgba(8, 9, 10, 0.88) !important;
+            box-shadow: 0 0 0 3px rgba(215, 185, 116, 0.09), inset 0 1px 8px rgba(0, 0, 0, 0.24);
+        }
+
+        .connection-form .btn {
+            width: 100%;
+            min-height: 46px;
+            border-color: rgba(240, 217, 159, 0.82);
+            border-radius: 6px;
+            background: linear-gradient(135deg, #f0d99f, #c8a85f);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.30), inset 0 1px rgba(255, 255, 255, 0.42);
+            color: #17130b;
+            font-weight: 700;
+        }
+
+        #start-interview-btn {
+            width: min(100%, 360px);
+            min-height: 48px;
+            border-color: rgba(240, 217, 159, 0.82);
+            background: linear-gradient(135deg, #f0d99f, #c8a85f);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), inset 0 1px rgba(255, 255, 255, 0.45);
+            color: #17130b;
+            font-weight: 750;
+        }
+
+        #start-interview-btn:disabled {
+            border-color: rgba(215, 185, 116, 0.20);
+            background: linear-gradient(135deg, rgba(215, 185, 116, 0.18), rgba(140, 116, 65, 0.14));
+            box-shadow: none;
+            color: rgba(246, 241, 231, 0.38);
+        }
+
+        @media (max-width: 600px), (max-height: 700px) {
+            .container {
+                height: 100%;
+                min-height: 0;
+                padding: 8px;
+            }
+
+            .wizard-card {
+                margin: 0 auto;
+                padding: 58px 16px 20px;
+                border-radius: 7px;
+            }
+
+            .step-progress {
+                margin-bottom: 18px;
+            }
+
+            .step-label {
+                max-width: 52px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .permission-item {
+                gap: 9px;
+                padding: 10px;
+            }
+
+            .perm-action {
+                min-height: 32px;
+                padding: 7px 10px;
+            }
+
+            .button-group .btn {
+                flex: 1 1 110px;
+            }
+
+            .connection-panel {
+                padding: 14px;
+            }
+
+            .connection-options {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Precision onboarding shell: quiet, structured, and resize-safe. */
+        .container {
+            padding: 18px;
+            background:
+                linear-gradient(125deg, rgba(38, 39, 38, 0.98), rgba(15, 16, 17, 0.99) 42%, rgba(7, 8, 9, 1));
+        }
+
+        .wizard-card {
+            width: min(100%, 820px);
+            padding: 76px 54px 42px;
+            border-color: rgba(220, 192, 128, 0.44);
+            border-radius: 7px;
+            background: rgba(13, 14, 15, 0.965);
+            box-shadow:
+                0 34px 90px rgba(0, 0, 0, 0.58),
+                inset 0 1px rgba(255, 255, 255, 0.075);
+        }
+
+        .wizard-card::after {
+            content: "";
+            position: absolute;
+            inset: 48px 0 auto;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(220, 192, 128, 0.25), transparent);
+            pointer-events: none;
+        }
+
+        .wizard-chrome {
+            height: 49px;
+            padding: 0 12px 0 20px;
+            border-bottom: 0;
+        }
+
+        .wizard-brand {
+            color: #f2dda8;
+            font-size: 10px;
+            letter-spacing: 2.2px;
+        }
+
+        .wizard-window-actions {
+            gap: 5px;
+        }
+
+        .wizard-window-button {
+            width: 32px;
+            height: 30px;
+            border-radius: 4px;
+        }
+
+        .step-progress {
+            margin: 0 0 34px;
+        }
+
+        .step-progress::before {
+            left: 3%;
+            right: 3%;
+        }
+
+        .step-circle {
+            width: 28px;
+            height: 28px;
+        }
+
+        .content-card {
+            max-width: 610px;
+            margin: 0 auto 26px;
+        }
+
+        h1 {
+            font-size: clamp(29px, 5vw, 38px);
+            line-height: 1.12;
+        }
+
+        .subtitle {
+            line-height: 1.55;
+        }
+
+        .permission-items {
+            gap: 9px;
+            margin: 22px 0 18px;
+        }
+
+        .permission-item {
+            min-height: 68px;
+            padding: 12px 14px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.032);
+        }
+
+        .permission-item:hover {
+            border-color: rgba(220, 192, 128, 0.30);
+            background: rgba(255, 255, 255, 0.045);
+        }
+
+        .perm-icon {
+            display: grid;
+            width: 36px;
+            height: 36px;
+            place-items: center;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.22);
+            font-size: 17px;
+        }
+
+        .perm-title {
+            margin-bottom: 3px;
+            font-size: 13px;
+        }
+
+        .perm-status {
+            min-width: 24px;
+            color: var(--gold);
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .btn {
+            border-radius: 4px;
+        }
+
+        .connection-panel {
+            border-radius: 6px;
+            background: rgba(7, 8, 9, 0.72);
+        }
+
+        @media (max-width: 600px), (max-height: 700px) {
+            .container {
+                padding: 8px;
+            }
+
+            .wizard-card {
+                padding: 62px 18px 22px;
+            }
+
+            .wizard-brand {
+                max-width: calc(100% - 120px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .step-progress {
+                margin-bottom: 21px;
+            }
+
+            .permission-item {
+                min-height: 58px;
+            }
+        }
+
+        @media (max-height: 100px) {
+            body,
+            .container {
+                overflow: hidden;
+            }
+
+            .container {
+                padding: 0;
+            }
+
+            .wizard-card {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                border-radius: 7px;
+            }
+
+            .wizard-card::after,
+            .step-progress,
+            .step-content {
+                display: none !important;
+            }
+
+            .wizard-chrome {
+                height: 100%;
+            }
+        }
+
+        /* Quiet Luxury onboarding polish — visual rules only. */
+        :root {
+            --ink: #0b0b0c;
+            --panel: rgba(18, 18, 20, 0.97);
+            --panel-soft: rgba(30, 28, 32, 0.72);
+            --line: rgba(237, 234, 227, 0.10);
+            --line-strong: rgba(201, 162, 75, 0.34);
+            --gold: #c9a24b;
+            --gold-bright: #d4af6a;
+            --ivory: #edeae3;
+            --muted: #9a968e;
+            --success: #73b98a;
+            --danger: #df7069;
+        }
+
+        html,
+        body {
+            color: var(--ivory);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+            letter-spacing: 0;
+        }
+
+        .container {
+            padding: 20px;
+            background:
+                linear-gradient(118deg, rgba(212, 175, 106, 0.055), transparent 26%),
+                linear-gradient(145deg, #171619, #0b0b0c 58%);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(201, 162, 75, 0.42) rgba(18, 18, 20, 0.4);
+        }
+
+        .container::-webkit-scrollbar { width: 5px; }
+        .container::-webkit-scrollbar-track { background: rgba(18, 18, 20, 0.42); }
+        .container::-webkit-scrollbar-thumb {
+            border-radius: 5px;
+            background: rgba(201, 162, 75, 0.42);
+        }
+
+        .wizard-card {
+            width: min(100%, 820px);
+            padding: 78px 54px 42px;
+            border: 1px solid rgba(201, 162, 75, 0.34);
+            border-radius: 12px;
+            background: rgba(18, 18, 20, 0.965);
+            box-shadow:
+                0 28px 72px rgba(0, 0, 0, 0.48),
+                inset 0 1px rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px) saturate(108%);
+            -webkit-backdrop-filter: blur(20px) saturate(108%);
+        }
+
+        .wizard-card::after {
+            top: 52px;
+            background: linear-gradient(90deg, transparent, rgba(201, 162, 75, 0.22), transparent);
+        }
+
+        .wizard-chrome {
+            height: 52px;
+            padding: 0 12px 0 20px;
+        }
+
+        .wizard-brand {
+            color: var(--ivory);
+            font-size: 10px;
+            font-weight: 650;
+            letter-spacing: 1.8px;
+        }
+
+        .wizard-window-actions { gap: 5px; }
+
+        .wizard-window-button {
+            width: 28px;
+            height: 28px;
+            border: 1px solid rgba(237, 234, 227, 0.10);
+            border-radius: 50%;
+            background: rgba(237, 234, 227, 0.025);
+            color: var(--muted);
+            font-size: 13px;
+            transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 100ms ease;
+        }
+
+        .wizard-window-button:hover {
+            border-color: rgba(201, 162, 75, 0.34);
+            background: rgba(201, 162, 75, 0.085);
+            color: var(--gold-bright);
+        }
+
+        .wizard-window-button:active { transform: scale(0.94); }
+
+        .wizard-close-button:hover {
+            border-color: rgba(223, 112, 105, 0.48);
+            background: rgba(223, 112, 105, 0.10);
+            color: #ee9892;
+        }
+
+        .step-progress { margin-bottom: 36px; }
+
+        .step-progress::before {
+            background: linear-gradient(90deg, transparent, rgba(201, 162, 75, 0.28), transparent);
+        }
+
+        .step-circle {
+            width: 29px;
+            height: 29px;
+            border-color: rgba(237, 234, 227, 0.12);
+            border-radius: 50%;
+            background: #17161a;
+            color: var(--muted);
+            font: 650 11px/1 "SFMono-Regular", "Cascadia Code", monospace;
+        }
+
+        .step-item.active .step-circle,
+        .step-item.completed .step-circle {
+            border-color: var(--gold);
+            background: linear-gradient(180deg, #d6b76a, #ba9140);
+            color: #17130b;
+            box-shadow: 0 0 0 4px rgba(201, 162, 75, 0.09);
+        }
+
+        .step-label,
+        .step-item.active .step-label,
+        .step-item.completed .step-label {
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 650;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+        }
+
+        .step-item.active .step-label { color: var(--gold-bright); }
+
+        .content-card { max-width: 620px; }
+
+        .step-number {
+            margin-bottom: 11px;
+            color: var(--gold-bright);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1.7px;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: var(--ivory);
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(29px, 5vw, 38px);
+            font-weight: 500;
+            line-height: 1.14;
+            letter-spacing: 0;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.58;
+        }
+
+        .permission-items { gap: 9px; }
+
+        .permission-item,
+        .permission-decision {
+            min-height: 66px;
+            padding: 12px 14px;
+            border: 1px solid rgba(237, 234, 227, 0.09);
+            border-radius: 9px;
+            background: rgba(30, 28, 32, 0.62);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.02);
+        }
+
+        .permission-item:hover {
+            border-color: rgba(201, 162, 75, 0.26);
+            background: rgba(32, 30, 34, 0.72);
+        }
+
+        .permission-item.checking {
+            border-color: rgba(201, 162, 75, 0.42);
+            background: rgba(201, 162, 75, 0.07);
+        }
+
+        .permission-item.granted {
+            border-color: rgba(115, 185, 138, 0.40);
+            background: rgba(115, 185, 138, 0.065);
+        }
+
+        .permission-item.denied {
+            border-color: rgba(223, 112, 105, 0.42);
+            background: rgba(223, 112, 105, 0.065);
+        }
+
+        .perm-icon {
+            width: 36px;
+            height: 36px;
+            border: 1px solid rgba(237, 234, 227, 0.08);
+            border-radius: 8px;
+            background: rgba(11, 11, 12, 0.46);
+            color: var(--gold-bright);
+            filter: grayscale(0.55) sepia(0.2);
+        }
+
+        .perm-title { color: var(--ivory); }
+        .perm-desc { color: var(--muted); }
+        .perm-status { color: var(--gold-bright); }
+
+        .btn {
+            min-height: 40px;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 650;
+            transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 100ms ease;
+        }
+
+        .btn:active:not(:disabled) { transform: translateY(1px); }
+
+        .btn-primary,
+        #start-interview-btn,
+        .connection-form .btn {
+            border-color: #d9bb73;
+            background: linear-gradient(180deg, #d5b566, #b88f3d);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 7px 18px rgba(0, 0, 0, 0.22);
+            color: #17130b;
+        }
+
+        .btn-primary:hover:not(:disabled),
+        #start-interview-btn:hover:not(:disabled),
+        .connection-form .btn:hover:not(:disabled) {
+            border-color: #e5cb89;
+            background: linear-gradient(180deg, #dfc277, #c29945);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.34), 0 8px 20px rgba(0, 0, 0, 0.24);
+        }
+
+        .btn-secondary {
+            border-color: rgba(237, 234, 227, 0.11);
+            background: rgba(237, 234, 227, 0.035);
+            color: var(--ivory);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            border-color: rgba(201, 162, 75, 0.34);
+            background: rgba(201, 162, 75, 0.08);
+            color: var(--gold-bright);
+        }
+
+        #upload-zone {
+            border-color: rgba(201, 162, 75, 0.26) !important;
+            border-radius: 10px !important;
+            background: rgba(201, 162, 75, 0.035);
+        }
+
+        #jd-input,
+        #language-input,
+        #backend-url-input,
+        #backend-api-key-input,
+        #backend-email-input,
+        #backend-password-input {
+            border-color: rgba(237, 234, 227, 0.11) !important;
+            border-radius: 8px !important;
+            background: rgba(11, 11, 12, 0.62) !important;
+            color: var(--ivory) !important;
+            box-shadow: inset 0 1px 7px rgba(0, 0, 0, 0.18);
+        }
+
+        #jd-input:focus,
+        #language-input:focus,
+        #backend-url-input:focus,
+        #backend-api-key-input:focus,
+        #backend-email-input:focus,
+        #backend-password-input:focus {
+            border-color: rgba(201, 162, 75, 0.62) !important;
+            box-shadow: 0 0 0 3px rgba(201, 162, 75, 0.07), inset 0 1px 7px rgba(0, 0, 0, 0.18);
+        }
+
+        .connection-panel {
+            padding: 24px;
+            border: 1px solid rgba(201, 162, 75, 0.24);
+            border-radius: 12px;
+            background: rgba(23, 22, 26, 0.74);
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.035);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .connection-panel h2 {
+            color: var(--ivory);
+            font-family: Georgia, "Times New Roman", serif;
+            font-weight: 500;
+        }
+
+        .connection-option {
+            border-color: rgba(237, 234, 227, 0.10);
+            border-radius: 9px;
+            background: rgba(11, 11, 12, 0.34);
+            color: var(--muted);
+        }
+
+        .connection-option.active,
+        .connection-option:hover {
+            border-color: rgba(201, 162, 75, 0.54);
+            background: rgba(201, 162, 75, 0.085);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
+        }
+
+        @media (max-width: 600px), (max-height: 700px) {
+            .container { padding: 8px; }
+
+            .wizard-card {
+                padding: 64px 18px 22px;
+                border-radius: 10px;
+            }
+
+            .wizard-card::after { top: 50px; }
+            .wizard-chrome { height: 50px; }
+            .step-progress { margin-bottom: 22px; }
+            .permission-item { min-height: 58px; }
+            .connection-panel { padding: 15px; }
+        }
+
+        @media (max-height: 100px) {
+            .container { padding: 0; }
+
+            .wizard-card {
+                width: 100%;
+                height: 100%;
+                padding: 0;
+                border-radius: 10px;
+            }
+
+            .wizard-card::after,
+            .step-progress,
+            .step-content {
+                display: none !important;
+            }
+
+            .wizard-chrome { height: 100%; }
+        }
+    </style>
 </head>
 <body>
     <div class="container">
         <div class="wizard-card">
+            <div class="wizard-chrome">
+                <span class="wizard-brand">SmartyAI Private Session</span>
+                <div class="wizard-window-actions">
+                    <button class="wizard-window-button" id="wizard-compact" type="button" title="Compact window (⌘⌥−)" aria-label="Compact window">−</button>
+                    <button class="wizard-window-button" id="wizard-expand" type="button" title="Expand window (⌘⌥=)" aria-label="Expand window">□</button>
+                    <button class="wizard-window-button wizard-close-button" id="wizard-close" type="button" title="Hide window" aria-label="Hide window">×</button>
+                </div>
+            </div>
             <!-- Step Progress -->
             <div class="step-progress" id="step-progress">
                 <div class="step-item active" id="step-1-indicator">
@@ -424,8 +1374,8 @@
             <div class="step-content active" id="step-1">
                 <div class="content-card">
                     <div class="step-number">Step 1 of 5</div>
-                    <h1>Grant Permissions</h1>
-                    <p class="subtitle">Meeting Assistant needs these permissions to help you in interviews</p>
+                    <h1 id="permissions-title">Grant Permissions</h1>
+                    <p class="subtitle" id="permissions-subtitle">Meeting Assistant needs these permissions to help you in interviews</p>
                 </div>
                 
                 <div class="permission-items">
@@ -433,10 +1383,10 @@
                         <div class="perm-icon">🎤</div>
                         <div class="perm-info">
                             <div class="perm-title">Microphone Access</div>
-                            <div class="perm-desc">Capture your voice for AI suggestions</div>
+                            <div class="perm-desc" id="mic-description">Capture your voice for AI suggestions</div>
                         </div>
                         <div class="perm-status" id="mic-status">⏳</div>
-                        <button class="btn btn-secondary perm-action" onclick="requestCapability('mic', 'microphone.capture')">Grant</button>
+                        <button class="btn btn-secondary perm-action" id="mic-permission-button" onclick="requestCapability('mic', 'microphone.capture')">Grant</button>
                     </div>
                     
                     <div class="permission-item" id="perm-audio">
@@ -453,10 +1403,10 @@
                         <div class="perm-icon">🖥️</div>
                         <div class="perm-info">
                             <div class="perm-title">Screen Recording</div>
-                            <div class="perm-desc">Read interview questions from screen</div>
+                            <div class="perm-desc" id="screen-description">Read interview questions from screen</div>
                         </div>
                         <div class="perm-status" id="screen-status">⏳</div>
-                        <button class="btn btn-secondary perm-action" onclick="requestCapability('screen', 'screen.capture')">Grant</button>
+                        <button class="btn btn-secondary perm-action" id="screen-permission-button" onclick="requestCapability('screen', 'screen.capture')">Grant</button>
                     </div>
                 </div>
 
@@ -570,45 +1520,39 @@
             <!-- Step 5: Ready -->
             <div class="step-content" id="step-5">
                 <div class="content-card">
-                    <div class="ready-icon" style="font-size: 80px; margin-bottom: 24px;">✅</div>
-                    <h1>All Set!</h1>
-                    <p class="subtitle">You're ready to practice your interview</p>
-                </div>
-                
-                <div class="message success" style="display: block;">
-                    ✓ Permissions granted<br>
-                    ✓ Ready to help you ace your interview!
+                    <div class="ready-icon" style="font-size: 54px; margin-bottom: 14px;">✓</div>
+                    <h1>All set.</h1>
+                    <p class="subtitle">One secure connection, then SmartyAI is ready.</p>
                 </div>
 
-                <div style="margin: 24px 0; text-align: left; padding: 18px; border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 12px; background: rgba(96, 165, 250, 0.08);">
-                    <strong>Connect your SmartyAI subscription</strong>
-                    <p class="subtitle" style="margin: 8px 0 14px;">Sign in once. Your subscription API key is stored securely on this computer and reused for fast chat requests.</p>
-                    <input id="backend-url-input" type="url" placeholder="Backend URL (for example https://api.example.com)" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
-                    <input id="backend-api-key-input" type="password" placeholder="Existing API key" autocomplete="off" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
-                    <input id="backend-email-input" type="email" placeholder="Email" autocomplete="email" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
-                    <input id="backend-password-input" type="password" placeholder="Password" autocomplete="current-password" style="width: 100%; padding: 13px; margin-bottom: 9px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 9px; color: white; font: inherit;">
-                    <div style="display: flex; gap: 9px; flex-wrap: wrap;">
-                        <button class="btn btn-primary" id="backend-login-btn" onclick="authenticateBackend('login')">Sign In</button>
-                        <button class="btn btn-secondary" id="backend-register-btn" onclick="authenticateBackend('register')">Create Account</button>
-                        <button class="btn btn-secondary" id="backend-api-key-btn" onclick="connectBackendApiKey()">Connect API Key</button>
+                <div class="connection-panel">
+                    <h2>Connect your subscription</h2>
+                    <p class="subtitle">Your credentials stay encrypted on this computer.</p>
+                    <input id="backend-url-input" type="hidden">
+                    <div class="connection-options" role="tablist" aria-label="Connection method">
+                        <button class="connection-option active" id="connection-key-tab" type="button" role="tab" aria-selected="true" aria-controls="connection-key-form" onclick="showConnectionMode('key')">
+                            <strong>Connect with key</strong>
+                            <span>Use an existing subscription API key.</span>
+                        </button>
+                        <button class="connection-option" id="connection-signin-tab" type="button" role="tab" aria-selected="false" aria-controls="connection-signin-form" onclick="showConnectionMode('signin')">
+                            <strong>Sign in</strong>
+                            <span>Use your SmartyAI account email.</span>
+                        </button>
+                    </div>
+                    <div class="connection-form active" id="connection-key-form" role="tabpanel">
+                        <input id="backend-api-key-input" type="password" placeholder="Subscription API key" autocomplete="off">
+                        <button class="btn btn-primary" id="backend-api-key-btn" onclick="connectBackendApiKey()">Connect securely</button>
+                    </div>
+                    <div class="connection-form" id="connection-signin-form" role="tabpanel" hidden>
+                        <input id="backend-email-input" type="email" placeholder="Email" autocomplete="email">
+                        <input id="backend-password-input" type="password" placeholder="Password" autocomplete="current-password">
+                        <button class="btn btn-primary" id="backend-login-btn" onclick="authenticateBackend('login')">Sign in securely</button>
                     </div>
                     <div id="backend-auth-status" class="subtitle" style="margin-top: 10px;"></div>
                 </div>
 
-                <div class="shortcut-list" aria-label="Meeting keyboard shortcuts">
-                    <span>Capture screenshot</span><kbd>⌘ S</kbd>
-                    <span>Toggle microphone</span><kbd>⌘ ⇧ M</kbd>
-                    <span>Toggle system audio</span><kbd>⌘ ⇧ A</kbd>
-                    <span>Move overlay left</span><kbd>⌘ ←</kbd>
-                    <span>Move overlay right</span><kbd>⌘ →</kbd>
-                    <span>Increase opacity</span><kbd>⌘ ↑</kbd>
-                    <span>Decrease opacity</span><kbd>⌘ ↓</kbd>
-                    <span>Show controls only</span><kbd>⌘ −</kbd>
-                    <span>Show full conversation</span><kbd>⌘ =</kbd>
-                </div>
-                
                 <div class="button-group">
-                    <button class="btn btn-primary" id="start-interview-btn" onclick="startInterview()" disabled style="background: linear-gradient(135deg, #34d399, #10b981);">
+                    <button class="btn btn-primary" id="start-interview-btn" onclick="startInterview()" disabled>
                         Start Interview Practice
                     </button>
                 </div>
@@ -620,6 +1564,7 @@
         let currentStep = 1;
         let permissionsGranted = { mic: false, audio: false, screen: false };
         let pendingPermission = null;
+        let activeCapabilityType = null;
         let backendAuthenticated = false;
         const capabilityTypes = {
             'microphone.capture': 'mic',
@@ -651,14 +1596,23 @@
         }
         
         async function requestCapability(type, capability) {
+            if (activeCapabilityType) {
+                showError('Finish the current capability check before starting another one.');
+                return;
+            }
+            activeCapabilityType = type;
+            setCapabilityControlsBusy(true);
+            clearError();
             updatePermissionStatus(type, 'checking');
             try {
                 const operation = await window.overlayAPI.requestCapability(capability);
-                if (operation.status === 'completed') return markCapabilityGranted(type);
+                if (operation.status === 'completed') return await verifyAndMarkCapability(type);
                 showPermissionDecision(operation);
             } catch (error) {
                 updatePermissionStatus(type, 'denied');
-                showError(error.message);
+                showCapabilityError(type, error);
+            } finally {
+                if (!pendingPermission) finishCapabilityCheck();
             }
         }
 
@@ -678,21 +1632,197 @@
             document.getElementById('permission-decision').classList.remove('visible');
             try {
                 const operation = await window.overlayAPI.resolveCapability(permission.operationId, decision);
-                if (operation.status === 'completed') markCapabilityGranted(type);
+                if (operation.status === 'completed') await verifyAndMarkCapability(type);
                 else {
                     updatePermissionStatus(type, 'denied');
                     if (operation.error) showError(operation.error);
                 }
             } catch (error) {
                 updatePermissionStatus(type, 'denied');
-                showError(error.message);
+                showCapabilityError(type, error);
+            } finally {
+                finishCapabilityCheck();
             }
         }
 
+        function finishCapabilityCheck() {
+            activeCapabilityType = null;
+            setCapabilityControlsBusy(false);
+        }
+
+        function setCapabilityControlsBusy(busy) {
+            for (const type of Object.keys(permissionsGranted)) {
+                const button = document.getElementById(`${type}-permission-button`);
+                button.disabled = busy || permissionsGranted[type] || button.dataset.unavailable === 'true';
+            }
+        }
+
+        async function verifyAndMarkCapability(type) {
+            if (window.overlayAPI.getPlatform() === 'win32') await verifyWindowsCapability(type);
+            markCapabilityGranted(type);
+        }
+
+        async function getWindowsMediaStream(constraints, label) {
+            let timedOut = false;
+            let timeoutId;
+            const request = navigator.mediaDevices.getUserMedia(constraints).then(stream => {
+                if (!timedOut) return stream;
+                stream.getTracks().forEach(track => track.stop());
+                throw new Error(`${label} access timed out. Check Windows privacy settings and retry.`);
+            });
+            const timeout = new Promise((resolve, reject) => {
+                timeoutId = setTimeout(() => {
+                    timedOut = true;
+                    reject(new Error(`${label} access timed out. Check Windows privacy settings and retry.`));
+                }, 20000);
+            });
+            try {
+                return await Promise.race([request, timeout]);
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        async function getWindowsDisplayStream(label) {
+            let timedOut = false;
+            let timeoutId;
+            const request = navigator.mediaDevices.getDisplayMedia({ audio: true, video: true }).then(stream => {
+                if (!timedOut) return stream;
+                stream.getTracks().forEach(track => track.stop());
+                throw new Error(`${label} access timed out. Retry and accept the capture prompt.`);
+            });
+            const timeout = new Promise((resolve, reject) => {
+                timeoutId = setTimeout(() => {
+                    timedOut = true;
+                    reject(new Error(`${label} access timed out. Retry and accept the capture prompt.`));
+                }, 20000);
+            });
+            try {
+                return await Promise.race([request, timeout]);
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        function windowsCapabilityError(code, message) {
+            const error = new Error(message);
+            error.code = code;
+            return error;
+        }
+
+        async function windowsAudioHasSignal(stream) {
+            const audioContext = new AudioContext();
+            const analyser = audioContext.createAnalyser();
+            analyser.fftSize = 2048;
+            const source = audioContext.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+            source.connect(analyser);
+            const samples = new Float32Array(analyser.fftSize);
+            let maximumRms = 0;
+            try {
+                await audioContext.resume();
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    analyser.getFloatTimeDomainData(samples);
+                    let sumOfSquares = 0;
+                    for (const sample of samples) sumOfSquares += sample * sample;
+                    maximumRms = Math.max(maximumRms, Math.sqrt(sumOfSquares / samples.length));
+                }
+                return maximumRms > 0.0001;
+            } finally {
+                source.disconnect();
+                await audioContext.close();
+            }
+        }
+
+        async function verifyWindowsCapability(type) {
+            if (type === 'mic') {
+                let stream;
+                try {
+                    stream = await getWindowsMediaStream({ audio: true }, 'Microphone');
+                    const track = stream.getAudioTracks()[0];
+                    if (!track) throw windowsCapabilityError('no-device', 'No microphone device was found.');
+                    if (track.readyState !== 'live' || track.muted) throw windowsCapabilityError('error', 'The microphone track is not live. Check the device and retry.');
+                } catch (error) {
+                    if (error.code) throw error;
+                    if (error.name === 'NotAllowedError') throw windowsCapabilityError('denied', 'Microphone access is blocked in Windows privacy settings.');
+                    if (error.name === 'NotFoundError') throw windowsCapabilityError('no-device', 'No microphone device was found.');
+                    if (error.name === 'NotReadableError') throw windowsCapabilityError('device-busy', 'The microphone is disabled or busy in another application.');
+                    if (error.message.includes('timed out')) throw windowsCapabilityError('timeout', error.message);
+                    throw windowsCapabilityError('error', error.message || 'Microphone verification failed.');
+                } finally {
+                    stream?.getTracks().forEach(track => track.stop());
+                }
+                return;
+            }
+            if (type === 'audio') {
+                const result = await window.overlayAPI.startSystemAudio();
+                if (!result.success) throw new Error(result.error || 'System audio is unavailable');
+                let stream;
+                try {
+                    try {
+                        stream = await getWindowsDisplayStream('System audio');
+                    } catch (error) {
+                        if (error.name === 'NotAllowedError') throw windowsCapabilityError('denied', 'System-audio capture was not accepted. Retry the in-app capture prompt.');
+                        if (error.message.includes('timed out')) throw windowsCapabilityError('timeout', error.message);
+                        throw windowsCapabilityError('error', error.message || 'System-audio capture failed.');
+                    }
+                    const track = stream.getAudioTracks()[0];
+                    if (!track || track.readyState !== 'live') throw windowsCapabilityError('no-audio-track', 'Windows did not provide a live system-audio track.');
+                    if (!await windowsAudioHasSignal(stream)) {
+                        throw windowsCapabilityError('silent', 'The system-audio track is silent. Play audio through the active output device, then retry.');
+                    }
+                } finally {
+                    stream?.getTracks().forEach(track => track.stop());
+                    await window.overlayAPI.stopSystemAudio();
+                }
+                return;
+            }
+            if (type === 'screen') {
+                const capture = await window.overlayAPI.checkScreenPermission();
+                if (!capture.granted) {
+                    throw windowsCapabilityError(capture.status || 'error', capture.status === 'no-source'
+                        ? 'No Windows display source is available.'
+                        : capture.status === 'empty'
+                            ? 'Windows returned an empty screenshot. Retry the in-app capture prompt.'
+                            : capture.error || 'Screenshot capture failed.');
+                }
+                const ocr = await window.overlayAPI.checkWindowsOcrReadiness();
+                if (!ocr.success) throw windowsCapabilityError(ocr.status || 'error', ocr.error || 'Windows OCR is unavailable.');
+            }
+        }
+
+        function showCapabilityError(type, error) {
+            if (window.overlayAPI.getPlatform() !== 'win32') {
+                showError(error.message);
+                return;
+            }
+            const button = document.getElementById(`${type}-permission-button`);
+            if (button) button.textContent = 'Retry';
+            const settingsPage = type === 'mic' && error.code === 'denied'
+                ? 'microphone'
+                : error.code === 'ocr-language-missing' ? 'language' : null;
+            showError(error.message, settingsPage);
+        }
+
         function markCapabilityGranted(type) {
+            clearError();
             permissionsGranted[type] = true;
             updatePermissionStatus(type, 'granted');
+            updatePermissionContinueState();
+        }
+
+        function updatePermissionContinueState() {
             document.getElementById('check-permissions-btn').disabled = !Object.values(permissionsGranted).every(Boolean);
+        }
+
+        function markCapabilityUnavailable(type, description) {
+            permissionsGranted[type] = false;
+            document.getElementById(`${type}-description`).textContent = description;
+            const button = document.getElementById(`${type}-permission-button`);
+            button.dataset.unavailable = 'true';
+            button.disabled = true;
+            updatePermissionStatus(type, 'unavailable');
+            updatePermissionContinueState();
         }
 
         function continueAfterPermissions() {
@@ -705,19 +1835,30 @@
 
         async function initializePlatformCapabilities() {
             try {
+                const platform = window.overlayAPI.getPlatform();
+                if (platform === 'win32') {
+                    document.getElementById('permissions-title').textContent = 'Windows Capabilities';
+                    document.getElementById('permissions-subtitle').textContent = 'Microphone, system-audio transcription, and screenshot OCR are available offline.';
+                }
                 const status = await window.overlayAPI.checkSystemAudio();
                 if (!status.available) {
-                    permissionsGranted.audio = true;
-                    document.getElementById('audio-description').textContent = status.reason || 'Unavailable on this platform';
-                    document.getElementById('audio-permission-button').disabled = true;
-                    updatePermissionStatus('audio', 'unavailable');
+                    markCapabilityUnavailable('audio', status.reason || 'Unavailable on this platform');
                 }
+                updatePermissionContinueState();
             } catch (error) {
                 showError(error.message);
             }
         }
 
         initializePlatformCapabilities();
+
+        const setWizardWindowMode = mode => window.overlayAPI.setWindowMode(mode);
+        document.getElementById('wizard-compact').addEventListener('click', () => setWizardWindowMode('compact'));
+        document.getElementById('wizard-expand').addEventListener('click', () => setWizardWindowMode('expand'));
+        document.getElementById('wizard-close').addEventListener('click', () => window.overlayAPI.closeWindow());
+        window.overlayAPI.onShortcutAction?.(action => {
+            if (action === 'compact' || action === 'expand') setWizardWindowMode(action);
+        });
         
         // Update permission status
         function updatePermissionStatus(type, status) {
@@ -746,76 +1887,78 @@
         }
         
         // Handle resume upload
-        function handleResumeUpload(event) {
+        async function handleResumeUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
+
+            const errorEl = document.getElementById('resume-error');
+            errorEl.style.display = 'none';
+
+            // Validate file type
+            const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+            const allowedExtensions = ['.pdf', '.doc', '.docx', '.txt'];
+            const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
             
-            // Validate file size (5MB max)
-            if (file.size > 5 * 1024 * 1024) {
-                const errorEl = document.getElementById('resume-error');
-                errorEl.textContent = 'File too large. Max 5MB allowed.';
+            if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(fileExtension)) {
+                errorEl.textContent = 'Please upload a PDF, Word document, or text file.';
                 errorEl.style.display = 'block';
+                event.target.value = '';
                 return;
             }
             
-            const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-            if (!allowedTypes.includes(file.type)) {
-                const errorEl = document.getElementById('resume-error');
-                errorEl.textContent = 'Invalid file type. Please upload PDF, DOC, or DOCX.';
+            // Validate file size (max 5MB)
+            const maxSize = 5 * 1024 * 1024;
+            if (file.size > maxSize) {
+                errorEl.textContent = 'File size must be less than 5MB.';
                 errorEl.style.display = 'block';
+                event.target.value = '';
                 return;
             }
             
-            // Show file info
-            document.getElementById('resume-filename').textContent = file.name;
-            document.getElementById('file-info').style.display = 'block';
-            document.getElementById('resume-error').style.display = 'none';
-            
-            // Read file and convert to base64
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const arrayBuffer = e.target.result;
-                    // Convert ArrayBuffer to base64
-                    const base64 = btoa(
-                        new Uint8Array(arrayBuffer)
-                            .reduce((data, byte) => data + String.fromCharCode(byte), '')
-                    );
-                    
-                    // Prepare data in format expected by main.js
-                    const fileData = {
-                        buffer: base64,
-                        name: file.name,
-                        type: file.type
-                    };
-                    
-                    // Call resume extraction API
-                    const result = await window.overlayAPI.extractResumeBuffer(fileData);
-                    
-                    if (result && result.ok) {
-                        document.getElementById('resume-next-btn').disabled = false;
-                        if (result.sync?.status === 'synced') {
-                            window.showNotification('Resume extracted and synced to your profile.');
-                        } else if (result.sync?.status === 'error') {
-                            window.showNotification('Resume saved locally. Profile sync will retry after sign in.');
-                            console.error('Resume profile sync failed:', result.sync.error);
-                        } else {
-                            window.showNotification('Resume saved locally. Sign in to sync it to your profile.');
+            // Extract and sync the user-selected resume.
+            try {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    try {
+                        const bytes = new Uint8Array(e.target.result);
+                        let binary = '';
+                        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+                            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
                         }
-                        console.log('Resume saved:', result.data, result.sync);
-                    } else {
-                        throw new Error(result?.error || 'Extraction failed');
+                        const result = await window.overlayAPI.extractResumeBuffer({
+                            buffer: btoa(binary),
+                            name: file.name,
+                            type: file.type || 'application/octet-stream'
+                        });
+                        if (!result?.ok) throw new Error(result?.error || 'Extraction failed');
+
+                        document.getElementById('file-info').style.display = 'block';
+                        document.getElementById('resume-filename').textContent = file.name;
+                        document.getElementById('resume-next-btn').disabled = false;
+                        const uploadZone = document.getElementById('upload-zone');
+                        uploadZone.style.borderColor = 'rgba(74, 222, 128, 0.5)';
+                        uploadZone.style.background = 'rgba(74, 222, 128, 0.05)';
+                        console.log('Resume extracted and stored:', file.name, result.sync?.status);
+                    } catch (uploadError) {
+                        errorEl.textContent = 'Failed to process resume: ' + uploadError.message;
+                        errorEl.style.display = 'block';
+                        document.getElementById('file-info').style.display = 'none';
                     }
-                } catch (error) {
-                    console.error('Resume extraction error:', error);
-                    const errorEl = document.getElementById('resume-error');
-                    errorEl.textContent = 'Failed to process resume: ' + error.message;
+                };
+
+                reader.onerror = () => {
+                    errorEl.textContent = 'Error reading file. Please try again.';
                     errorEl.style.display = 'block';
-                    document.getElementById('file-info').style.display = 'none';
-                }
-            };
-            
-            reader.readAsArrayBuffer(file);
+                    event.target.value = '';
+                };
+
+                reader.readAsArrayBuffer(file);
+            } catch (error) {
+                console.error('Error uploading resume:', error);
+                errorEl.textContent = 'Failed to upload resume. Please try again.';
+                errorEl.style.display = 'block';
+                event.target.value = '';
+            }
         }
         
         // Click upload zone
@@ -854,7 +1997,11 @@
             const jdText = document.getElementById('jd-input').value.trim();
             
             if (jdText) {
-                await window.overlayAPI.saveJD(jdText);
+                const result = await window.overlayAPI.saveJD(jdText);
+                if (!result?.success) {
+                    window.showNotification(result?.error || 'Could not save the job description.');
+                    return;
+                }
                 console.log('✅ Job description saved');
             }
             
@@ -884,26 +2031,59 @@
         }
         
         // Show error
-        function showError(message) {
+        function showError(message, settingsPage = null) {
             const errorEl = document.getElementById('error-message');
             errorEl.textContent = message;
+            if (settingsPage) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-secondary';
+                button.style.marginTop = '12px';
+                button.textContent = settingsPage === 'microphone' ? 'Open Microphone Settings' : 'Open Language Settings';
+                button.addEventListener('click', () => window.overlayAPI.openWindowsSettings(settingsPage));
+                errorEl.append(document.createElement('br'), button);
+            }
             errorEl.classList.add('visible');
+        }
+
+        function clearError() {
+            const errorEl = document.getElementById('error-message');
+            errorEl.textContent = '';
+            errorEl.classList.remove('visible');
         }
         
         // Start interview
+        function showConnectionMode(mode) {
+            const showKey = mode === 'key';
+            const keyTab = document.getElementById('connection-key-tab');
+            const signInTab = document.getElementById('connection-signin-tab');
+            const keyForm = document.getElementById('connection-key-form');
+            const signInForm = document.getElementById('connection-signin-form');
+            keyTab.classList.toggle('active', showKey);
+            signInTab.classList.toggle('active', !showKey);
+            keyTab.setAttribute('aria-selected', String(showKey));
+            signInTab.setAttribute('aria-selected', String(!showKey));
+            keyForm.classList.toggle('active', showKey);
+            signInForm.classList.toggle('active', !showKey);
+            keyForm.hidden = !showKey;
+            signInForm.hidden = showKey;
+        }
+
         async function authenticateBackend(mode) {
             const status = document.getElementById('backend-auth-status');
             const url = document.getElementById('backend-url-input').value.trim();
             const email = document.getElementById('backend-email-input').value.trim();
             const password = document.getElementById('backend-password-input').value;
+            console.log(`authenticateBackend ${mode} url=${url} email=${email}`);
             status.textContent = mode === 'register' ? 'Creating account...' : 'Signing in...';
             try {
                 const result = await window.overlayAPI.authenticateBackend({ mode, url, email, password, name: email.split('@')[0] });
+                console.log('authenticateBackend result:', result);
                 if (!result?.success) throw new Error(result?.error || 'Could not connect to backend');
                 backendAuthenticated = true;
                 document.getElementById('start-interview-btn').disabled = false;
                 status.textContent = `Connected: ${result.user?.plan || 'active'} plan (${result.user?.email || email}).${contextSyncMessage(result)}`;
-                status.style.color = '#6ee7b7';
+                status.style.color = 'var(--gold-bright)';
             } catch (error) {
                 backendAuthenticated = false;
                 document.getElementById('start-interview-btn').disabled = true;
@@ -922,7 +2102,7 @@
                 document.getElementById('start-interview-btn').disabled = false;
                 const status = document.getElementById('backend-auth-status');
                 status.textContent = 'Already signed in on this Mac.';
-                status.style.color = '#6ee7b7';
+                status.style.color = 'var(--gold-bright)';
             }
         }
 
@@ -940,14 +2120,16 @@
             const status = document.getElementById('backend-auth-status');
             const url = document.getElementById('backend-url-input').value.trim();
             const apiKey = document.getElementById('backend-api-key-input').value.trim();
+            console.log(`connectBackendApiKey url=${url} apiKey=${apiKey ? '<provided>' : '<empty>'}`);
             status.textContent = 'Validating API key...';
             try {
                 const result = await window.overlayAPI.saveBackendConfig(url, apiKey);
+                console.log('connectBackendApiKey result:', result);
                 if (!result?.success) throw new Error(result?.error || 'API key validation failed');
                 backendAuthenticated = true;
                 document.getElementById('start-interview-btn').disabled = false;
                 status.textContent = `Connected with API key${result.user?.email ? ` (${result.user.email})` : ''}.${contextSyncMessage(result)}`;
-                status.style.color = '#6ee7b7';
+                status.style.color = 'var(--gold-bright)';
             } catch (error) {
                 backendAuthenticated = false;
                 document.getElementById('start-interview-btn').disabled = true;

@@ -20,6 +20,21 @@ async function verify(NodeType) {
   }
 }
 
-Promise.all([verify(MacNode), verify(WindowsNode)])
+async function verifyWindowsAudioSource() {
+  const node = new WindowsNode({
+    roots: { documents: os.tmpdir() },
+    shell: {},
+    desktopCapturer: {
+      getSources: async options => {
+        if (options.types.length !== 1 || options.types[0] !== 'screen') throw new Error('Windows source lookup requested unsafe source types');
+        return [{ id: 'screen:0:0', name: 'Primary display' }];
+      }
+    }
+  });
+  const source = await node.getSystemAudioSource();
+  if (source.id !== 'screen:0:0' || source.name !== 'Primary display') throw new Error('Windows audio source selection failed');
+}
+
+Promise.all([verify(MacNode), verify(WindowsNode), verifyWindowsAudioSource()])
   .then(() => console.log('MacNode and WindowsNode capability parity verified'))
   .catch(error => { console.error(error.message); process.exitCode = 1; });

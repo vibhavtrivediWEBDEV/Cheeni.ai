@@ -69,6 +69,12 @@ class SystemAudioCapture {
 // Singleton instance
 let systemAudioCapture = null;
 
+function configureSystemAudioCapture(provider) {
+  if (systemAudioCapture?.isCapturing) throw new Error('Cannot replace the active system-audio provider');
+  systemAudioCapture = new SystemAudioCapture(provider);
+  return systemAudioCapture;
+}
+
 /**
  * Get or create SystemAudioCapture instance
  */
@@ -102,6 +108,9 @@ function registerSystemAudioIPC(assertTrustedIpcEvent) {
    * Start system audio capture
    */
   handle('system-audio:start', async (event, processNames = []) => {
+    if (!Array.isArray(processNames) || processNames.length > 20 || processNames.some(name => typeof name !== 'string' || name.length > 200)) {
+      return { success: false, error: 'Invalid system-audio process list' };
+    }
     const capture = getSystemAudioCapture();
     
     return new Promise((resolve) => {
@@ -139,6 +148,7 @@ function registerSystemAudioIPC(assertTrustedIpcEvent) {
 
 module.exports = {
   SystemAudioCapture,
+  configureSystemAudioCapture,
   getSystemAudioCapture,
   registerSystemAudioIPC
 };

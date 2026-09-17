@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buy Credits - SmartyAI</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .container {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 900px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    
+    h1 {
+      text-align: center;
+      color: #1a1a1a;
+      margin-bottom: 10px;
+      font-size: 32px;
+      font-weight: 700;
+    }
+    
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 40px;
+      font-size: 16px;
+    }
+    
+    .credits-display {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    
+    .credits-display .label {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+    
+    .credits-display .count {
+      font-size: 48px;
+      font-weight: 700;
+      margin: 10px 0;
+    }
+    
+    .packs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    
+    .pack-card {
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+      background: white;
+    }
+    
+    .pack-card:hover {
+      border-color: #667eea;
+      transform: translateY(-5px);
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.2);
+    }
+    
+    .pack-card.selected {
+      border-color: #667eea;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+    }
+    
+    .pack-card.popular {
+      border-color: #667eea;
+    }
+    
+    .popular-badge {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    
+    .pack-name {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: 8px;
+    }
+    
+    .pack-credits {
+      font-size: 36px;
+      font-weight: 700;
+      color: #667eea;
+      margin: 10px 0;
+    }
+    
+    .pack-description {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    
+    .pack-price {
+      font-size: 28px;
+      font-weight: 700;
+      color: #1a1a1a;
+    }
+    
+    .pack-price-credits {
+      font-size: 14px;
+      color: #999;
+      margin-top: 5px;
+    }
+    
+    .buy-button {
+      width: 100%;
+      padding: 18px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-top: 20px;
+    }
+    
+    .buy-button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+    }
+    
+    .buy-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .error-message {
+      background: #fee;
+      border: 1px solid #fcc;
+      color: #c00;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    
+    .success-message {
+      background: #efe;
+      border: 1px solid #cfc;
+      color: #090;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 20px;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    
+    @media (max-width: 768px) {
+      .container {
+        padding: 20px;
+      }
+      
+      h1 {
+        font-size: 24px;
+      }
+      
+      .packs-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Buy Credits</h1>
+    <p class="subtitle">One-time purchase · No subscription · No expiry</p>
+    
+    <div class="credits-display">
+      <div class="label">Your Current Credits</div>
+      <div class="count" id="currentCredits">Loading...</div>
+    </div>
+    
+    <div class="error-message" id="errorMessage"></div>
+    <div class="success-message" id="successMessage"></div>
+    
+    <div class="packs-grid" id="packsGrid"></div>
+    
+    <button class="buy-button" id="buyButton" disabled>
+      Select a pack to continue
+    </button>
+    
+    <a href="/" class="back-link">← Back to Home</a>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin;
+    let selectedPackKey = null;
+    let authData = null;
+    
+    const CREDIT_PACKS = {
+      starter: { key: 'starter', name: 'Starter Pack', price: 49, credits: 50, description: 'Perfect for beginners' },
+      basic: { key: 'basic', name: 'Basic Pack', price: 99, credits: 120, description: 'Most popular choice' },
+      pro: { key: 'pro', name: 'Pro Pack', price: 199, credits: 300, description: 'Best value for regular use' },
+      ultimate: { key: 'ultimate', name: 'Ultimate Pack', price: 399, credits: 800, description: 'For power users' }
+    };
+    
+    // Check auth on page load
+    async function checkAuth() {
+      const savedAuth = localStorage.getItem('smartyai_auth');
+      if (!savedAuth) {
+        window.location.href = '/public/onboarding.html';
+        return false;
+      }
+      
+      authData = JSON.parse(savedAuth);
+      return true;
+    }
+    
+    // Fetch user info
+    async function fetchUserInfo() {
+      try {
+        const response = await fetch(`${API_BASE}/api/user/profile`, {
+          headers: {
+            'Authorization': `Bearer ${authData.token || authData.apiKey}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          document.getElementById('currentCredits').textContent = data.credits || 0;
+        }
+      } catch (error) {
+        console.error('Failed to fetch user info:', error);
+        document.getElementById('currentCredits').textContent = '5';
+      }
+    }
+    
+    // Render pack cards
+    function renderPacks() {
+      const grid = document.getElementById('packsGrid');
+      grid.innerHTML = '';
+      
+      Object.entries(CREDIT_PACKS).forEach(([key, pack]) => {
+        const card = document.createElement('div');
+        card.className = 'pack-card' + (key === 'basic' ? ' popular' : '');
+        card.dataset.packKey = key;
+        
+        if (key === 'basic') {
+          card.innerHTML += '<div class="popular-badge">MOST POPULAR</div>';
+        }
+        
+        card.innerHTML += `
+          <div class="pack-name">${pack.name}</div>
+          <div class="pack-credits">${pack.credits}</div>
+          <div class="pack-description">${pack.description}</div>
+          <div class="pack-price">₹${pack.price}</div>
+          <div class="pack-price-credits">₹${(pack.price / pack.credits).toFixed(2)} per credit</div>
+        `;
+        
+        card.addEventListener('click', () => selectPack(key));
+        grid.appendChild(card);
+      });
+    }
+    
+    // Select pack
+    function selectPack(packKey) {
+      selectedPackKey = packKey;
+      
+      document.querySelectorAll('.pack-card').forEach(card => {
+        card.classList.remove('selected');
+      });
+      
+      document.querySelector(`[data-pack-key="${packKey}"]`).classList.add('selected');
+      
+      const pack = CREDIT_PACKS[packKey];
+      document.getElementById('buyButton').disabled = false;
+      document.getElementById('buyButton').textContent = `Buy ${pack.credits} Credits for ₹${pack.pack_price || pack.price}`;
+      
+      document.getElementById('errorMessage').style.display = 'none';
+      document.getElementById('successMessage').style.display = 'none';
+    }
+    
+    // Create order and open Razorpay checkout
+    async function buyCredits() {
+      if (!selectedPackKey) return;
+      
+      const buyButton = document.getElementById('buyButton');
+      buyButton.disabled = true;
+      buyButton.textContent = 'Processing...';
+      
+      try {
+        // Step 1: Create order on backend
+        const orderResponse = await fetch(`${API_BASE}/api/payment/create-order`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authData.token || authData.apiKey}`
+          },
+          body: JSON.stringify({ packKey: selectedPackKey })
+        });
+        
+        const orderData = await orderResponse.json();
+        
+        if (!orderResponse.ok || !orderData.success) {
+          throw new Error(orderData.message || 'Failed to create order');
+        }
+        
+        const pack = CREDIT_PACKS[selectedPackKey];
+        
+        // Step 2: Open Razorpay checkout
+        const options = {
+          key: orderData.keyId,
+          amount: orderData.amount * 100,
+          currency: orderData.currency,
+          order_id: orderData.orderId,
+          name: 'SmartyAI Credits',
+          description: `${pack.credits} Credits - ${pack.name}`,
+          handler: async function(response) {
+            // Step 3: Verify payment
+            await verifyPayment(response);
+          },
+          prefill: {
+            email: authData.email || ''
+          },
+          theme: {
+            color: '#667eea'
+          },
+          modal: {
+            ondismiss: function() {
+              buyButton.disabled = false;
+              buyButton.textContent = `Buy ${pack.credits} Credits for ₹${pack.price}`;
+            }
+          }
+        };
+        
+        const razorpay = new Razorpay(options);
+        razorpay.open();
+        
+      } catch (error) {
+        console.error('Create order error:', error);
+        showError(error.message);
+        buyButton.disabled = false;
+        const pack = CREDIT_PACKS[selectedPackKey];
+        buyButton.textContent = `Buy ${pack.credits} Credits for ₹${pack.price}`;
+      }
+    }
+    
+    // Verify payment
+    async function verifyPayment(paymentResponse) {
+      try {
+        const response = await fetch(`${API_BASE}/api/payment/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authData.token || authData.apiKey}`
+          },
+          body: JSON.stringify({
+            razorpay_order_id: paymentResponse.razorpay_order_id,
+            razorpay_payment_id: paymentResponse.razorpay_payment_id,
+            razorpay_signature: paymentResponse.razorpay_signature,
+            packKey: selectedPackKey
+          })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          showSuccess(`Payment successful! ${data.creditsAdded} credits added to your account.`);
+          document.getElementById('currentCredits').textContent = data.totalCredits;
+          
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 2000);
+        } else {
+          throw new Error(data.message || 'Payment verification failed');
+        }
+        
+      } catch (error) {
+        console.error('Payment verification error:', error);
+        showError(error.message);
+      }
+    }
+    
+    function showError(message) {
+      const elem = document.getElementById('errorMessage');
+      elem.textContent = message;
+      elem.style.display = 'block';
+      document.getElementById('successMessage').style.display = 'none';
+    }
+    
+    function showSuccess(message) {
+      const elem = document.getElementById('successMessage');
+      elem.textContent = message;
+      elem.style.display = 'block';
+      document.getElementById('errorMessage').style.display = 'none';
+    }
+    
+    // Initialize
+    (async function() {
+      const isAuth = await checkAuth();
+      if (isAuth) {
+        await fetchUserInfo();
+        renderPacks();
+        
+        document.getElementById('buyButton').addEventListener('click', buyCredits);
+      }
+    })();
+  </script>
+</body>
+</html>

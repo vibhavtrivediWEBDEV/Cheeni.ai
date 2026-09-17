@@ -1,22 +1,91 @@
 import Link from "next/link";
 import {
+  AudioLines,
   ArrowRight,
   Check,
-  Command,
+  Code2,
+  ExternalLink,
+  FileText,
+  Gauge,
+  Layers3,
   Mic,
   MonitorUp,
+  MousePointer2,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { getPlans } from "@/lib/api";
+import { HomeExperience } from "@/components/home-experience";
+import { LiveOverlayDemo } from "@/components/live-overlay-demo";
+import { PricingPlans } from "@/components/pricing-plans";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
+export const dynamic = "force-dynamic";
+
 const capabilities = [
-  "Context-aware AI chat",
-  "Multi-display overlay",
-  "Local macOS transcription",
-  "Explicit capability controls",
+  "Resume + JD grounded answers",
+  "Multi-display overlay controls",
+  "Local macOS transcription + OCR",
+  "Encrypted local context",
+];
+
+const journey = [
+  { icon: FileText, label: "01", title: "Bring the brief", body: "Add your resume and the role description so answers stay relevant to your actual experience." },
+  { icon: AudioLines, label: "02", title: "Listen deliberately", body: "Start microphone or supported system-audio capture only when you choose. Recording state remains visible." },
+  { icon: MousePointer2, label: "03", title: "Add visual context", body: "Trigger a screenshot when a prompt, diagram, or shared document needs more context." },
+  { icon: Gauge, label: "04", title: "Watch the answer arrive", body: "Responses stream into a compact overlay with measured first-token and completion timing." },
+  { icon: Code2, label: "05", title: "Read code cleanly", body: "Fenced code gets a dedicated viewer, language label, copy control, and horizontal scrolling." },
+  { icon: Layers3, label: "06", title: "Keep improving", body: "Move from the live conversation into ATS-aware resume refinement without inventing experience." },
+];
+
+const comparisons = [
+  { name: "SmartyAI", category: "Live conversation workspace", href: "#live-demo", featured: true },
+  { name: "Final Round AI", category: "Interview preparation + live assistance", href: "https://www.finalroundai.com/" },
+  { name: "InterviewLift", category: "Interview copilot + human coaching", href: "https://www.interviewlift.com/" },
+  { name: "Chiku AI", category: "Real-time interview assistant", href: "https://www.chiku-ai.in/" },
+  { name: "Parakeet AI", category: "Interviews + live conversations", href: "https://www.parakeet-ai.com/" },
+  { name: "Cluely", category: "Meeting answers + notes", href: "https://cluely.com/" },
+];
+
+const comparisonRows = [
+  {
+    label: "Published response timing",
+    values: ["Measured first token in live preview", "Answers described as arriving in seconds", "≤220ms after the question ends", "No response figure published", "No response figure published", "300ms transcription response"],
+  },
+  {
+    label: "Product scope",
+    values: ["Interviews + important conversations", "Live interviews, practice, and debriefs", "Interview journey + human coaching", "Live interview and coding assistance", "Interviews, sales, meetings, and calls", "Meetings, live answers, and notes"],
+  },
+  {
+    label: "Context inputs",
+    values: ["Resume, JD, chat, and user captures", "Resume, JD, goals, and prep materials", "JD-tuned answers and resume workflow", "CV uploads and screen capture", "CV, documents, instructions, and chat", "Conversation, screen, and uploaded files"],
+  },
+  {
+    label: "Published language support",
+    values: ["EN, HI, and ES in web preview", "143 languages and accents", "50+ languages", "52+ languages", "50+ languages", "12+ languages"],
+  },
+  {
+    label: "Published platforms",
+    values: ["macOS 13+; Windows 10/11 with stated limits", "macOS 14.4+ and Windows", "Not stated on homepage", "Zoom, Meet, Teams, HackerRank, LeetCode", "Windows, macOS, Chrome, mobile web", "Mac download; major meeting tools"],
+  },
+  {
+    label: "Entry pricing shown",
+    values: ["Live plans shown below", "$25+/month for Pro", "₹24,000 + GST / 90 days", "₹1,199 + GST / 3 hours", "₹4,980/week", "Free; Pro $19.99/month"],
+  },
+  {
+    label: "Screen-share language",
+    values: ["Best effort; environment-dependent", "Stealth Mode claimed", "Undetectable claimed", "Undetectable claimed", "Invisible claimed", "$149.99/month undetectability plan"],
+  },
+];
+
+const faqs = [
+  ["How does screen-share protection work?", "The overlay uses operating-system capture protection, stays out of the macOS Dock or Windows taskbar, and remains available while you scroll or switch desktop windows. It is designed to stay out of supported screen-share paths used by Zoom, Microsoft Teams, and Google Meet. Share modes and capture tools vary, so verify protection before an important meeting; no app can guarantee invisibility in every environment."],
+  ["What works on macOS and Windows?", "macOS 13+ supports the bundled local Whisper, Apple Vision OCR, and ScreenCaptureKit paths. Windows supports typed chat plus system-audio capture and offline transcription; microphone transcription and screenshot OCR remain disabled."],
+  ["Which plans include job-application allowances?", "The ₹1,999 30-day plan includes 20 Naukri Apply and 10 LinkedIn Apply applications. The ₹9,999 quarterly plan includes unlimited Naukri Apply and unlimited LinkedIn Apply."],
+  ["Does the website record my system audio?", "Only after you choose a browser tab or screen source with audio. The web preview detects that an audio signal exists; native transcription is demonstrated by the desktop app."],
+  ["How is the five-action preview enforced?", "The backend hashes the client IP and stores a daily UTC usage record. Incognito mode, a different browser, or cleared cookies do not create another allowance. Shared networks may share one quota."],
+  ["Can answers fabricate resume experience?", "The resume workflow validates generated numbers and skills against source material, protects contact details, and only presents ATS suggestions that improve the deterministic score."],
 ];
 
 export default async function Home() {
@@ -34,119 +103,94 @@ export default async function Home() {
   };
 
   return (
+    <HomeExperience>
     <main className="grain overflow-hidden bg-ink text-paper">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <section className="hero-grid relative min-h-[92svh] border-b border-white/10">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_38%,rgba(201,163,91,.15),transparent_28%)]" />
+      <section data-home-hero className="hero-grid home-hero relative min-h-[92svh] border-b border-white/10">
+        <div className="home-hero-glow absolute inset-0" />
+        <div data-hero-monogram className="home-hero-monogram" aria-hidden="true">S</div>
+        <div className="home-hero-coordinate" aria-hidden="true">PRIVATE INTELLIGENCE / 01</div>
         <div className="relative z-10">
-          <SiteHeader />
+          <SiteHeader immersive />
         </div>
 
-        <div className="relative z-[1] mx-auto grid min-h-[calc(92svh-5rem)] max-w-[1440px] items-center gap-12 px-5 pb-16 pt-10 md:px-10 lg:grid-cols-[.85fr_1.15fr] lg:gap-16 lg:pb-20">
-          <div className="reveal max-w-2xl">
-            <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-gold-bright">
-              <Sparkles size={14} /> Built for high-stakes conversations
+        <div className="relative z-1 mx-auto grid min-h-[calc(92svh-5rem)] max-w-[1540px] items-center gap-10 px-5 pb-12 pt-8 md:px-10 lg:grid-cols-[.72fr_1.28fr] lg:gap-12 lg:pb-16">
+          <div className="reveal min-w-0 max-w-xl">
+            <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-[#ffae55]">
+              <Sparkles size={14} /> Private conversation intelligence
             </p>
-            <h1 className="display-type text-[clamp(3.4rem,7vw,7.5rem)] font-semibold leading-[.82] tracking-normal text-[#fffaf0]">
-              Stay present.
+            <h1 data-hero-title className="display-type text-[clamp(3.25rem,6.5vw,6.8rem)] font-semibold leading-[.84] tracking-normal text-white">
+              SmartyAI.
               <br />
-              <span className="italic text-gold-bright">Answer clearly.</span>
+              <span className="italic text-[#ffae55]">Own the moment.</span>
             </h1>
-            <p className="mt-8 max-w-xl text-base leading-7 text-[#bdb6a8] md:text-lg">
-              SmartyAI brings your resume, job description, and live
-              conversation context into a compact desktop overlay, so useful
-              guidance is close without taking over the room.
+            <p data-hero-copy className="mt-7 max-w-lg text-base leading-7 text-[#c8c2b8] md:text-lg">
+              A desktop assistant for interviews and important conversations.
+              Ground answers in your resume and job description, control capture
+              explicitly, and keep streamed guidance in a compact overlay.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
+            <div data-hero-actions className="mt-9 flex flex-wrap gap-3">
               <Link
-                href="/downloads"
-                className="flex items-center gap-2 bg-[#f5f0e6] px-5 py-3 text-sm font-bold text-black transition hover:bg-white"
+                href="/register?plan=trial"
+                data-magnetic
+                data-cursor-label="START"
+                className="flex items-center gap-2 rounded-md bg-[#ffae55] px-5 py-3 text-sm font-bold text-black transition hover:bg-[#ffc47f]"
               >
-                Download for desktop <ArrowRight size={16} />
+                Start 1-day trial · ₹10 <ArrowRight size={16} />
               </Link>
               <Link
-                href="/features"
-                className="border border-white/20 px-5 py-3 text-sm font-bold text-white transition hover:border-gold/70"
+
+                href="#live-demo"
+                data-magnetic
+                data-cursor-label="EXPLORE"
+                className="rounded-md border border-white/25 px-5 py-3 text-sm font-bold text-white transition hover:border-[#ffae55]"
               >
-                Explore the product
+                Try the live preview
               </Link>
             </div>
-            <p className="mt-5 text-xs leading-5 text-[#817b70]">
-              macOS 13+ and Windows 10/11. Capture exclusion is best effort and
-              varies by OS and capture application.
+            <p className="mt-3 text-xs font-semibold text-[#b9b1a4]">50 AI messages · one-time payment · no auto-renewal</p>
+            <p data-hero-disclosure className="mt-5 text-xs leading-5 text-[#817b70]">
+              The web preview uses typed or user-approved demo inputs. Desktop
+              capture requires permission; overlay exclusion varies by OS and sharing app.
             </p>
+            <div data-hero-proof className="home-hero-proof">
+              <div><span>Response</span><strong>Measured live</strong><small>First-token + completion timing</small></div>
+              <div><span>Context</span><strong>User approved</strong><small>Resume · JD · audio · screen</small></div>
+              <div><span>Privacy</span><strong>Local-first tools</strong><small>Encrypted context · explicit capture</small></div>
+            </div>
           </div>
 
-          <div
-            className="reveal reveal-late relative min-h-[440px] lg:min-h-[570px]"
-            aria-label="SmartyAI product preview"
-          >
-            <div className="absolute inset-x-0 top-[6%] aspect-[16/10] overflow-hidden border border-white/10 bg-[#171714] shadow-2xl shadow-black/60">
-              <div className="flex h-9 items-center gap-2 border-b border-white/10 px-4">
-                <span className="h-2 w-2 rounded-full bg-[#665f52]" />
-                <span className="h-2 w-2 rounded-full bg-[#665f52]" />
-                <span className="h-2 w-2 rounded-full bg-gold" />
-                <span className="ml-auto text-[10px] uppercase tracking-[.16em] text-[#736d62]">
-                  Interview workspace
-                </span>
-              </div>
-              <div className="grid h-[calc(100%-2.25rem)] grid-cols-[26%_1fr]">
-                <aside className="border-r border-white/10 p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-[.15em] text-gold">
-                    Context ready
-                  </p>
-                  <div className="mt-5 space-y-3 text-[11px] text-[#999185]">
-                    <p className="border-l border-gold/60 pl-2 text-[#e8dfcf]">
-                      Senior Product Role
-                    </p>
-                    <p className="pl-2">Resume · 4 pages</p>
-                    <p className="pl-2">Job description</p>
-                  </div>
-                </aside>
-                <div className="relative p-5 md:p-8">
-                  <div className="mb-6 flex items-center gap-2 text-[10px] uppercase tracking-[.14em] text-[#8b8478]">
-                    <Mic size={12} className="text-gold" /> Listening locally
-                  </div>
-                  <p className="max-w-md text-xs leading-5 text-[#aaa397] md:text-sm">
-                    “Tell me about a time you aligned multiple teams around an
-                    ambiguous goal.”
-                  </p>
-                  <div className="mt-6 border-l-2 border-gold bg-[#1d1b17] p-4 md:p-6">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-[.14em] text-gold">
-                      Suggested structure
-                    </p>
-                    <p className="display-type text-lg leading-6 text-[#f5f0e6] md:text-2xl md:leading-8">
-                      Lead with the shared outcome, then show how you turned
-                      ambiguity into three measurable workstreams.
-                    </p>
-                  </div>
-                </div>
-              </div>
+          <div id="live-demo" data-hero-demo data-layout="vertical" data-cursor-label="TRY" className="relative min-w-0" aria-label="Interactive SmartyAI web preview">
+            <div data-product-detail className="home-product-telemetry" aria-hidden="true">
+              <span>Product / 01</span>
+              <i />
+              <span>Live</span>
             </div>
-            <div className="absolute bottom-[3%] right-[-2%] w-[86%] border border-gold/40 bg-[#0e0e0c]/95 p-3 shadow-2xl backdrop-blur md:w-[76%] md:p-4">
-              <div className="flex items-center gap-3">
-                <Command size={14} className="text-gold" />
-                <p className="text-xs text-[#d9d2c5]">
-                  Ask about the conversation...
-                </p>
-                <span className="ml-auto border border-white/10 px-2 py-1 text-[9px] uppercase text-[#827b70]">
-                  ⌘ Enter
-                </span>
-              </div>
+            <div data-product-detail className="home-product-axis" aria-hidden="true">
+              <span>Vertical mode</span>
+              <span>Horizontal mode</span>
+            </div>
+            <div data-product-detail className="home-product-index" aria-hidden="true">
+              <span data-product-mode="vertical">V / 01</span>
+              <span data-product-mode="horizontal">H / 02</span>
+            </div>
+            <i data-product-scan className="home-product-scan" aria-hidden="true" />
+            <div className="home-overlay-window">
+              <LiveOverlayDemo verticalToolbar />
             </div>
           </div>
         </div>
       </section>
 
-      <section className="border-b border-white/10 bg-[#f5f0e6] text-black">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-2 md:grid-cols-4">
+      <section className="home-capability-band border-b border-white/10">
+        <div data-reveal-group className="mx-auto grid max-w-360 grid-cols-2 md:grid-cols-4">
           {capabilities.map((item) => (
             <div
               key={item}
-              className="flex min-h-20 items-center gap-3 border-r border-black/10 px-5 text-xs font-bold uppercase tracking-[.08em] last:border-r-0 md:px-8"
+              className="home-capability-item flex min-h-20 items-center gap-3 px-5 text-xs font-bold uppercase tracking-[.08em] md:px-8"
             >
               <Check size={15} />
               {item}
@@ -155,8 +199,47 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1440px] px-5 py-24 md:px-10 md:py-32">
-        <div className="grid gap-10 lg:grid-cols-[.8fr_1.2fr]">
+      <section className="home-journey-section px-5 py-24 md:px-10 md:py-32">
+        <div data-journey-stage className="relative z-1 mx-auto max-w-360">
+          <div className="grid gap-8 lg:grid-cols-[.7fr_1.3fr] lg:items-end">
+            <div>
+              <p className="home-section-kicker text-xs font-bold uppercase tracking-[.16em]">One continuous workflow</p>
+              <h2 className="display-type mt-4 text-5xl font-semibold leading-[.95] tracking-normal md:text-7xl">From the brief to the live answer.</h2>
+            </div>
+            <p className="home-journey-copy max-w-2xl text-base leading-7 lg:justify-self-end">SmartyAI is built around the moments before, during, and after a consequential conversation. Each input is explicit, each answer stays visible in one compact workspace, and every capture can be stopped by the user.</p>
+          </div>
+          <div className="home-journey-viewport">
+          <div className="home-journey-grid home-journey-track mt-14">
+            {journey.map(({ icon: Icon, label, title, body }) => <article data-journey-card key={label} className="home-journey-card min-h-64 p-6 md:p-8">
+              <div className="flex items-center justify-between"><span className="font-mono text-xs">{label}</span><Icon size={21} /></div>
+              <h3 className="display-type mt-12 text-2xl font-semibold tracking-normal">{title}</h3>
+              <p className="mt-3 max-w-sm text-sm leading-6">{body}</p>
+            </article>)}
+          </div></div>
+        </div>
+      </section>
+
+      <section data-code-section className="home-code-section border-y border-white/10 bg-[#0b0c0d] px-5 py-24 md:px-10 md:py-32">
+        <div className="mx-auto max-w-360">
+          <div className="grid gap-12 lg:grid-cols-2">
+            <div data-reveal>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-gold">Technical conversations</p>
+              <h2 className="display-type mt-4 text-5xl font-semibold leading-none tracking-normal">Code without losing the question.</h2>
+              <p className="mt-6 max-w-xl text-base leading-7 text-[#aaa397]">Keep the discussion, constraints, and response together. The overlay renders code separately from prose, preserves long lines with internal scrolling, and offers a copy action without widening the window.</p>
+              <div className="mt-9 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2">
+                {["System design follow-ups", "Behavioral story structure", "JavaScript and backend code", "Resume-grounded examples"].map((item) => <div key={item} className="flex items-center gap-3 bg-[#111210] p-4 text-sm text-[#ddd7cc]"><Check size={15} className="text-[#63e6a4]" />{item}</div>)}
+              </div>
+            </div>
+            <div data-code-panel className="self-end border border-white/10 bg-[#070809] p-3">
+              <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 font-mono text-[11px] text-white/45"><span>javascript</span><span>Copy</span></div>
+              <pre className="overflow-x-auto p-5 font-mono text-xs leading-6 text-[#b9d7ff]"><code>{`async function answer(context, question) {\n  const evidence = selectRelevantExperience(context);\n  return streamGroundedResponse({ question, evidence });\n}`}</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="home-consent-section mx-auto max-w-360 px-5 py-24 md:px-10 md:py-32">
+        <div data-reveal className="grid gap-10 lg:grid-cols-[.8fr_1.2fr]">
           <div>
             <p className="text-xs font-bold uppercase tracking-[.16em] text-gold">
               Designed around consent
@@ -197,50 +280,104 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="border-y border-white/10 bg-[#11110f] px-5 py-20 md:px-10">
-        <div className="mx-auto max-w-[1440px]">
-          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+      <section id="comparison" className="comparison-section border-y border-white/10 px-5 py-24 md:px-10 md:py-32">
+        <div className="mx-auto max-w-360">
+          <div data-reveal className="comparison-intro">
+            <div>
+              <p className="comparison-kicker">Product comparison <span>Official-site research</span></p>
+              <h2 className="display-type mt-5 max-w-4xl text-5xl font-semibold leading-[.92] tracking-normal md:text-7xl">Speed you can test.<br /><span>Details you can trust.</span></h2>
+            </div>
+            <div className="comparison-latency-panel">
+              <div className="comparison-latency-topline"><span>Latency focus</span><span>Measured, not estimated</span></div>
+              <p className="comparison-latency-value">LIVE<span>ms</span></p>
+              <p>Run the preview above to see first-token and completion timing from your actual connection. Vendor figures below use different definitions and are not treated as equivalent benchmarks.</p>
+              <Link href="#live-demo">Measure it now <ArrowRight size={14} /></Link>
+            </div>
+          </div>
+
+          <div data-reveal-group className="comparison-vendor-strip" aria-label="Products included in the comparison">
+            {comparisons.map((product) => (
+              <article key={product.name} className={product.featured ? "featured" : ""}>
+                <span>{product.featured ? "Our product" : "Official source"}</span>
+                <a href={product.href} target={product.href.startsWith("http") ? "_blank" : undefined} rel={product.href.startsWith("http") ? "noreferrer" : undefined}><strong>{product.name}</strong>{!product.featured && <ExternalLink size={12} />}</a>
+                <p>{product.category}</p>
+              </article>
+            ))}
+          </div>
+
+          <div data-reveal className="home-table-wrap">
+            <table className="home-data-table">
+              <thead>
+                <tr>
+                  <th>Decision point <small>Public information</small></th>
+                  {comparisons.map((product) => <th key={product.name} className={product.featured ? "featured" : ""}>{product.name}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {comparisonRows.map((row) => (
+                  <tr key={row.label}>
+                    <td><strong>{row.label}</strong></td>
+                    {row.values.map((value, index) => <td key={comparisons[index].name} className={index === 0 ? "featured" : ""}>{index === 0 && <span className="comparison-check"><Check size={13} /></span>}{value}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="comparison-footnote">
+            <p><ShieldCheck size={16} /> Official vendor pages reviewed September 3, 2026.</p>
+            <p>Vendor-published claims are shown as claims, not independent test results. Pricing excludes taxes unless stated. Confirm current methodology, compatibility, privacy terms, and capture behavior before purchasing.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" className="home-pricing-section border-y border-white/10 px-5 py-24 md:px-10 md:py-32">
+        <div className="mx-auto max-w-360">
+          <div data-reveal className="home-pricing-heading">
             <div>
               <p className="text-xs font-bold uppercase tracking-[.16em] text-gold">
                 Plans from the SmartyAI service
               </p>
-              <h2 className="display-type mt-3 text-5xl font-semibold tracking-normal">
-                Choose your runway.
+              <h2 className="display-type mt-4 max-w-3xl text-5xl font-semibold leading-[.92] tracking-normal md:text-7xl">
+                Core tools now. Roadmap clearly marked.
               </h2>
+              <p className="mt-5 max-w-2xl text-sm leading-6 text-[#aaa397]">Compare what works today, what each action costs, and what is still coming. Choose the access period and AI-credit allowance that fits your next conversation.</p>
             </div>
             <Link
               href="/pricing"
-              className="flex items-center gap-2 text-sm font-bold text-gold-bright"
+              data-magnetic
+              className="home-pricing-details-link"
             >
               Compare plan details <ArrowRight size={15} />
             </Link>
           </div>
-          {plans.length ? (
-            <div className="mt-10 grid gap-px border border-white/10 bg-white/10 md:grid-cols-4">
-              {plans.map((plan) => (
-                <article key={plan.key} className="bg-[#151411] p-6">
-                  <p className="text-xs font-bold uppercase tracking-[.14em] text-[#9a9387]">
-                    {plan.name}
-                  </p>
-                  <p className="display-type mt-5 text-4xl font-semibold">
-                    ₹{plan.price}
-                  </p>
-                  <p className="mt-2 text-xs text-[#827b70]">
-                    {plan.durationDays} days · {plan.quota.toLocaleString()}{" "}
-                    messages
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-10 border border-white/10 p-6 text-sm text-[#aaa397]">
-              Live plan details are temporarily unavailable. Account activation
-              is currently handled manually in development.
-            </div>
-          )}
+          <PricingPlans plans={plans} />
+        </div>
+      </section>
+
+      <section className="home-faq-section px-5 py-24 md:px-10 md:py-32">
+        <div data-reveal className="relative z-1 mx-auto grid max-w-360 gap-12 lg:grid-cols-[.7fr_1.3fr]">
+          <div>
+            <p className="home-section-kicker text-xs font-bold uppercase tracking-[.16em]">Straight answers</p>
+            <h2 className="display-type mt-4 text-5xl font-semibold leading-none tracking-normal md:text-7xl">Privacy, limits, and platform truth.</h2>
+          </div>
+          <div className="home-faq-list">
+            {faqs.map(([question, answer]) => <details key={question} className="home-faq-item group py-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-bold"><span>{question}</span><span className="text-xl font-normal group-open:rotate-45">+</span></summary>
+              <p className="mt-4 max-w-2xl text-sm leading-6">{answer}</p>
+            </details>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="home-final-cta border-t border-white/10 px-5 py-24 md:px-10 md:py-32">
+        <div data-reveal className="mx-auto flex max-w-360 flex-col justify-between gap-8 lg:flex-row lg:items-end">
+          <h2 className="display-type max-w-4xl text-5xl font-semibold leading-[.95] tracking-normal md:text-7xl">Prepare with context. Stay present in the conversation.</h2>
+          <Link href="/downloads" data-magnetic data-cursor-label="DOWNLOAD" className="flex w-fit items-center gap-2 rounded-md bg-[#ffae55] px-6 py-4 text-sm font-bold text-black transition hover:bg-[#ffc47f]">Download SmartyAI <ArrowRight size={16} /></Link>
         </div>
       </section>
       <SiteFooter />
     </main>
+    </HomeExperience>
   );
 }
