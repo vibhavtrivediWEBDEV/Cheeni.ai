@@ -236,6 +236,13 @@ const userSchema = new mongoose.Schema({
       jobDescription: { type: String, default: '' },
       updatedAt: { type: Date, default: null }
     },
+    preferences: {
+      language: { type: String, default: 'en' },
+      tone: { type: String, default: 'confident' },
+      technicalDepth: { type: Number, default: 70 },
+      structure: { type: String, default: 'natural' },
+      updatedAt: { type: Date, default: null }
+    },
     updatedAt: { type: Date, default: null }
   },
   lastLoginAt: { type: Date, default: null },
@@ -463,6 +470,13 @@ function getProfileContext(user) {
       jobDescription: context.atsDraft.jobDescription || '',
       updatedAt: context.atsDraft.updatedAt || null
     } : null,
+    preferences: context.preferences || {
+      language: 'en',
+      tone: 'confident',
+      technicalDepth: 70,
+      structure: 'natural',
+      updatedAt: null
+    },
     customInstructions: String(user.customInstructions || ''),
     updatedAt: context.updatedAt || null
   };
@@ -473,6 +487,15 @@ function ensureProfileContext(user) {
   if (!user.profileContext.resume) user.profileContext.resume = {};
   if (!user.profileContext.jobDescription) user.profileContext.jobDescription = {};
   if (!user.profileContext.atsDraft) user.profileContext.atsDraft = {};
+  if (!user.profileContext.preferences) {
+    user.profileContext.preferences = {
+      language: 'en',
+      tone: 'confident',
+      technicalDepth: 70,
+      structure: 'natural',
+      updatedAt: null
+    };
+  }
   return user.profileContext;
 }
 
@@ -1307,6 +1330,34 @@ app.get('/api/profile/context', async (request, response) => {
     const { user } = await authenticateRequest(request);
     sendJson(response, 200, { context: getProfileContext(user) });
   } catch {
+    sendJson(response, 401, { error: { message: 'Unauthorized' } });
+  }
+});
+
+app.put('/api/profile/preferences', async (request, response) => {
+  try {
+    const { user } = await authenticateRequest(request);
+    const { language, tone, technicalDepth, structure } = request.body || {};
+    
+    const context = ensureProfileContext(user);
+    if (!context.preferences) context.preferences = {};
+    
+    if (language) context.preferences.language = language;
+    if (tone) context.preferences.tone = tone;
+    if (technicalDepth !== undefined) context.preferences.technicalDepth = Number(technicalDepth);
+    if (structure) context.preferences.structure = structure;
+    
+    context.preferences.updatedAt = new Date();
+    context.updatedAt = new Date();
+    
+    if (typeof user.markModified === 'function') user.markModified('profileContext');
+    await saveUser(user);
+    
+    sendJson(response, 200, { 
+      success: true, 
+      preferences: context.preferences 
+    });
+  } catch (error) {
     sendJson(response, 401, { error: { message: 'Unauthorized' } });
   }
 });
