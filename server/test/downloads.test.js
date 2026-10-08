@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-const macFileName = 'SmartyAI-1.0.7-mac-arm64-internal.dmg';
+const macFileName = 'SmartyAI-1.0.9-mac-arm64-interna-091026.dmg';
 
 async function getFreePort() {
   const server = net.createServer();
@@ -44,6 +44,7 @@ test('latest download API streams the configured backend artifact', async () => 
       RAZORPAY_KEY_ID: '',
       RAZORPAY_KEY_SECRET: '',
       BEDROCK_MANTLE_API_KEY: 'test-provider-key',
+      MAC_DOWNLOAD_URL: '',
       DOWNLOADS_DIR: downloadsDirectory
     },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -74,7 +75,7 @@ test('latest download API streams the configured backend artifact', async () => 
 
 test('latest download API redirects to the configured public artifact', async () => {
   const port = await getFreePort();
-  const publicUrl = 'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/smartyAi.dmg';
+  const publicUrl = 'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/custom-mac.dmg';
   const backend = spawn(process.execPath, ['index.js'], {
     cwd: new URL('..', import.meta.url),
     env: {
@@ -99,6 +100,38 @@ test('latest download API redirects to the configured public artifact', async ()
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), publicUrl);
     assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+  } finally {
+    backend.kill();
+  }
+});
+
+test('latest Mac download API defaults to the current 1.0.9 artifact', async () => {
+  const port = await getFreePort();
+  const environment = { ...process.env };
+  delete environment.MAC_DOWNLOAD_URL;
+  const backend = spawn(process.execPath, ['index.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...environment,
+      PORT: String(port),
+      MONGODB_URI: '',
+      RAZORPAY_KEY_ID: '',
+      RAZORPAY_KEY_SECRET: '',
+      BEDROCK_MANTLE_API_KEY: 'test-provider-key'
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+
+  try {
+    await waitForServer(backend);
+    const response = await fetch(`http://127.0.0.1:${port}/api/downloads/latest/mac`, {
+      method: 'HEAD',
+      redirect: 'manual'
+    });
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'),
+      `https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/${macFileName}`);
   } finally {
     backend.kill();
   }

@@ -46,11 +46,11 @@ const CLIENT_SECRET = process.env.CLIENT_SECRET || 'smartyai-default-otp-secret'
 const workspaceRoot = path.resolve(serverDirectory, '..');
 const downloadsDirectory = path.resolve(process.env.DOWNLOADS_DIR || path.join(workspaceRoot, 'dist'));
 const latestDownloads = Object.freeze({
-  mac: 'SmartyAI-1.0.7-mac-arm64-internal.dmg',
+  mac: 'SmartyAI-1.0.9-mac-arm64-interna-091026.dmg',
   windows: 'SmartyAI-Setup-1.0.7-x64.exe'
 });
 const latestDownloadUrls = Object.freeze({
-  mac: String(process.env.MAC_DOWNLOAD_URL || '').trim(),
+  mac: String(process.env.MAC_DOWNLOAD_URL ?? 'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/SmartyAI-1.0.9-mac-arm64-interna-091026.dmg').trim(),
   windows: String(process.env.WINDOWS_DOWNLOAD_URL || '').trim()
 });
 const MAX_RESUME_CONTEXT_BYTES = 5 * 1024 * 1024;

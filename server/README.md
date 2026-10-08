@@ -2,13 +2,13 @@
 
 ## Desktop downloads
 
-Set `MAC_DOWNLOAD_URL` to a public HTTPS artifact when releases are hosted outside the backend. The stable `/api/downloads/latest/mac` endpoint redirects to that URL, so frontend download links do not need to change when the object is replaced. If the variable is unset, the backend serves the versioned DMG from `DOWNLOADS_DIR`.
+The stable `/api/downloads/latest/mac` endpoint redirects to the current public HTTPS artifact by default. Set `MAC_DOWNLOAD_URL` to override it; set the variable to an empty string to serve the versioned DMG from `DOWNLOADS_DIR` instead.
 
 Current S3 target:
 
 ```text
-s3://smartyai-downloads-807857683817/smartyAi.dmg
-https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/smartyAi.dmg
+s3://smartyai-downloads-807857683817/SmartyAI-1.0.9-mac-arm64-interna-091026.dmg
+https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/SmartyAI-1.0.9-mac-arm64-interna-091026.dmg
 ```
 
 Uploading requires an authorized AWS IAM role or credentials. Public bucket access only permits downloads and does not authorize uploads.
