@@ -47,11 +47,11 @@ const workspaceRoot = path.resolve(serverDirectory, '..');
 const downloadsDirectory = path.resolve(process.env.DOWNLOADS_DIR || path.join(workspaceRoot, 'dist'));
 const latestDownloads = Object.freeze({
   mac: 'SmartyAI-1.0.9-mac-arm64-interna-091026.dmg',
-  windows: 'SmartyAI-Setup-1.0.7-x64.exe'
+  windows: 'SmartyAI-Setup-1.0.9-x64+-091026-1928.exe'
 });
 const latestDownloadUrls = Object.freeze({
   mac: String(process.env.MAC_DOWNLOAD_URL ?? 'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/SmartyAI-1.0.9-mac-arm64-interna-091026.dmg').trim(),
-  windows: String(process.env.WINDOWS_DOWNLOAD_URL || '').trim()
+  windows: String(process.env.WINDOWS_DOWNLOAD_URL ?? 'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/SmartyAI-Setup-1.0.9-x64+-091026-1928.exe').trim()
 });
 const MAX_RESUME_CONTEXT_BYTES = 5 * 1024 * 1024;
 const MAX_JOB_DESCRIPTION_BYTES = 512 * 1024;

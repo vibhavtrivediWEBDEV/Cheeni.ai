@@ -45,6 +45,7 @@ test('latest download API streams the configured backend artifact', async () => 
       RAZORPAY_KEY_SECRET: '',
       BEDROCK_MANTLE_API_KEY: 'test-provider-key',
       MAC_DOWNLOAD_URL: '',
+      WINDOWS_DOWNLOAD_URL: '',
       DOWNLOADS_DIR: downloadsDirectory
     },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -132,6 +133,38 @@ test('latest Mac download API defaults to the current 1.0.9 artifact', async () 
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'),
       `https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/${macFileName}`);
+  } finally {
+    backend.kill();
+  }
+});
+
+test('latest Windows download API defaults to the current public installer', async () => {
+  const port = await getFreePort();
+  const environment = { ...process.env };
+  delete environment.WINDOWS_DOWNLOAD_URL;
+  const backend = spawn(process.execPath, ['index.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...environment,
+      PORT: String(port),
+      MONGODB_URI: '',
+      RAZORPAY_KEY_ID: '',
+      RAZORPAY_KEY_SECRET: '',
+      BEDROCK_MANTLE_API_KEY: 'test-provider-key'
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+
+  try {
+    await waitForServer(backend);
+    const response = await fetch(`http://127.0.0.1:${port}/api/downloads/latest/windows`, {
+      method: 'HEAD',
+      redirect: 'manual'
+    });
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'),
+      'https://smartyai-downloads-807857683817.s3.ap-southeast-2.amazonaws.com/SmartyAI-Setup-1.0.9-x64+-091026-1928.exe');
   } finally {
     backend.kill();
   }

@@ -50,16 +50,9 @@ Apple verification without Developer ID signing and notarization.
 
 ## Windows
 
-Download `SmartyAI-Setup-1.0.9-x64.exe` and verify it in PowerShell:
-
-```powershell
-Get-FileHash "$env:USERPROFILE\Downloads\SmartyAI-Setup-1.0.9-x64.exe" -Algorithm SHA256
-```
-
-Expected SHA-256: `fab3363cc77af7afa7f16acf54740149a025125ddc4d4b8f2dd380311120731e`.
-If SmartScreen appears, continue only when the hash matches and the installer
-came from the official SmartyAI download page. Choose More info, then Run
-anyway. Do not disable Windows Security.
+Download `SmartyAI-Setup-1.0.9-x64+-091026-1928.exe` from the official SmartyAI download page.
+If SmartScreen appears, verify the filename and source before choosing More info,
+then Run anyway. Do not disable Windows Security.
 
 ## Network Requirement
 
