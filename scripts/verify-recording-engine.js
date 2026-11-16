@@ -8,6 +8,7 @@ const { RecordingSession } = require('../src/recording/recordingSession');
 const { SessionStore } = require('../src/recording/sessionStore');
 const { RecordingTurnDispatchQueue } = require('../public/recording-turn-dispatch-queue');
 const { RecordingUtteranceAssembler } = require('../public/recording-utterance-assembler');
+const { evaluateTranscript } = require('../src/recording/transcriptGate');
 
 function pcm(durationMs, amplitude, sampleRate = 16_000) {
   const buffer = Buffer.alloc(Math.round(sampleRate * durationMs / 1000) * 2);
@@ -42,6 +43,18 @@ function verifyTurnDetection() {
   assert(turns[0].audio.length <= pcm(850, 0).length, 'turn memory must contain only pre-roll and the active turn');
 }
 
+function verifyTranscriptGate() {
+  assert.strictEqual(evaluateTranscript('[Music]').ok, false, 'Whisper noise labels must be rejected');
+  assert.strictEqual(evaluateTranscript('Thank you.').ok, false, 'standalone hallucinations must be rejected');
+  assert.strictEqual(evaluateTranscript('...').ok, false, 'punctuation-only output must be rejected');
+  for (const filler of ['Yes.', 'Right.', 'Got it.', 'mm-hmm', 'Okay.']) {
+    assert.strictEqual(evaluateTranscript(filler).ok, false, `standalone ${filler} must not trigger a question`);
+  }
+  assert.strictEqual(evaluateTranscript('Why?').ok, true, 'short legitimate questions must remain eligible');
+  assert.strictEqual(evaluateTranscript('How would you approach this?').ok, true);
+  assert.strictEqual(evaluateTranscript('Yes, how would you approach this?').ok, true);
+}
+
 function verifyProductionTurnBoundary() {
   const detector = new AudioTurnDetector({ speaker: 'interviewer' });
   const turns = [];
@@ -54,31 +67,144 @@ function verifyProductionTurnBoundary() {
   assert.strictEqual(turns.length, 1);
 }
 
+async function verifySkippedTurnDoesNotBlockQuestion() {
+  const completed = [];
+  const assembler = new RecordingUtteranceAssembler({
+    onComplete: utterance => completed.push(utterance),
+    fallbackMs: 20,
+    explicitQuestionMs: 20
+  });
+  const detector = new AudioTurnDetector({ speaker: 'interviewer' });
+  let turnNumber = 0;
+  detector.on('state', event => {
+    if (event.state === 'SPEAKING') turnNumber += 1;
+    if (event.state === 'FINALIZING' && event.willTranscribe !== false) {
+      assembler.markTranscriptionPending(`turn-${turnNumber}`);
+    }
+    assembler.setInterviewerState(event.state, event.timestamp);
+  });
+  detector.on('turn', () => {
+    assembler.push({ sessionId: 'session-1', turnId: `turn-${turnNumber}`, text: 'How does this work?' });
+    assembler.completeTranscription(`turn-${turnNumber}`);
+  });
+  detector.push(pcm(100, 3000), { sampleRate: 16_000 });
+  detector.flush();
+  detector.push(pcm(100, 3000), { sampleRate: 16_000 });
+  detector.push(pcm(100, 3000), { sampleRate: 16_000 });
+  detector.flush();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.strictEqual(assembler.pendingFinalTurnIds.size, 0, 'skipped turns must not leave a pending transcription');
+  assert.strictEqual(completed.length, 1, 'the next question must dispatch without pausing or stopping');
+}
+
+async function verifyTurnFinalizesWithoutTrailingChunks() {
+  const detector = new AudioTurnDetector({ speaker: 'interviewer', config: { endSilenceMs: 30 } });
+  const turns = [];
+  detector.on('turn', turn => turns.push(turn));
+  detector.push(pcm(200, 3000), { sampleRate: 16_000 });
+  await new Promise(resolve => setTimeout(resolve, 15));
+  detector.push(pcm(200, 3000), { sampleRate: 16_000 });
+  assert.strictEqual(turns.length, 0, 'continued audio must keep the turn open');
+  await new Promise(resolve => setTimeout(resolve, 45));
+  assert.strictEqual(turns.length, 1, 'a stopped audio stream must finalize without pausing recording');
+  assert.strictEqual(turns[0].reason, 'silence');
+  detector.flush();
+  assert.strictEqual(turns.length, 1, 'pausing later must not duplicate the question');
+}
+
 function verifyUtteranceAssembly() {
   const completed = [];
-  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance), settleMs: 60_000 });
+  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance), fallbackMs: 60_000 });
   assembler.push({ sessionId: 'session-1', turnId: 'turn-1', startedAt: 0, endedAt: 1000, text: 'How would you handle a conflict' });
-  assembler.push({ sessionId: 'session-1', turnId: 'turn-2', startedAt: 1200, endedAt: 2200, text: 'a conflict with them?' });
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-2', startedAt: 4000, endedAt: 5000, text: 'a conflict with them?' });
   assert.strictEqual(completed.length, 0, 'adjacent fragments must wait for the conversational boundary');
   const utterance = assembler.flush();
   assert.strictEqual(utterance.text, 'How would you handle a conflict with them?');
   assert.strictEqual(utterance.turnId, 'turn-1+turn-2');
+  assert.strictEqual(utterance.questionId, 'session-1:turn-1+turn-2');
   assert.strictEqual(completed.length, 1, 'one complete utterance must be dispatched once');
 }
 
-async function verifySpeechAwareDebounce() {
+async function verifyCandidateTriggeredAssembly() {
   const completed = [];
-  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance), settleMs: 10 });
-  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', startedAt: 0, endedAt: 1000, speechEndedAt: Date.now(), text: 'What is event' });
-  assembler.setSpeaking(true);
-  await new Promise(resolve => setTimeout(resolve, 20));
-  assert.strictEqual(completed.length, 0, 'new interviewer speech must hold the pending fragment');
-  assembler.push({ sessionId: 'session-1', turnId: 'turn-2', startedAt: 1100, endedAt: 1800, speechEndedAt: Date.now(), text: 'event delegation?' });
-  assembler.setSpeaking(false);
-  await new Promise(resolve => setTimeout(resolve, 20));
+  const assembler = new RecordingUtteranceAssembler({
+    onComplete: utterance => completed.push(utterance),
+    fallbackMs: 60_000,
+    interviewerSilenceMs: 10,
+    candidateDebounceMs: 5
+  });
+  const now = Date.now();
+  assembler.setInterviewerState('SPEAKING', now - 500);
+  assembler.setInterviewerState('POSSIBLE_END', now - 100);
+  assembler.onCandidateSpeechStart(now - 50);
+  assembler.markTranscriptionPending('turn-2');
+  assembler.setInterviewerState('FINALIZING', now - 20);
+  assembler.setInterviewerState('IDLE', now - 20);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.strictEqual(completed.length, 0, 'candidate speech must wait for final interviewer transcription');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', startedAt: now - 1000, endedAt: now - 500, speechEndedAt: now - 100, text: 'What is event' });
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-2', startedAt: now - 400, endedAt: now - 20, speechEndedAt: now - 100, text: 'event delegation?' });
+  assembler.completeTranscription('turn-2');
   assert.strictEqual(completed.length, 1);
   assert.strictEqual(completed[0].text, 'What is event delegation?');
   assert(Number.isFinite(completed[0].speechToDispatchMs), 'dispatch must include measured speech-end latency');
+}
+
+async function verifyQuestionFallback() {
+  const completed = [];
+  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance), fallbackMs: 15 });
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', text: 'Tell me about this design.' });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.strictEqual(completed.length, 1, 'the fallback must dispatch when the candidate does not speak');
+}
+
+async function verifyQuestionDispatchWithoutStop() {
+  const completed = [];
+  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance) });
+  assembler.setInterviewerState('SPEAKING');
+  assembler.markTranscriptionPending('turn-1');
+  assembler.setInterviewerState('FINALIZING');
+  assembler.setInterviewerState('IDLE');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', text: 'How does this work?' });
+  assembler.completeTranscription('turn-1');
+  assert.strictEqual(completed.length, 0, 'dispatch must wait briefly for adjacent transcript fragments');
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  assert.strictEqual(completed.length, 1, 'a completed interviewer question must dispatch without Pause or Stop');
+  assert.strictEqual(completed[0].text, 'How does this work?');
+}
+
+async function verifyExplicitQuestionFastPath() {
+  const completed = [];
+  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance) });
+  assembler.setInterviewerState('SPEAKING');
+  assembler.markTranscriptionPending('turn-1');
+  assembler.setInterviewerState('IDLE');
+  assembler.onCandidateSpeechStart();
+  assert.strictEqual(completed.length, 0, 'candidate audio alone must not dispatch a question');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', speaker: 'interviewer', text: 'How would you solve this?' });
+  assembler.completeTranscription('turn-1');
+  await new Promise(resolve => setTimeout(resolve, 700));
+  assert.strictEqual(completed.length, 1, 'complete interviewer questions should dispatch before the one-second fallback');
+  assert.strictEqual(completed[0].text, 'How would you solve this?');
+}
+
+async function verifyShortFragmentHandling() {
+  const completed = [];
+  const assembler = new RecordingUtteranceAssembler({ onComplete: utterance => completed.push(utterance), fallbackMs: 20, explicitQuestionMs: 20 });
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-1', text: 'Well' });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.strictEqual(completed.length, 0, 'a short interviewer fragment must not become a GLM request');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-2', text: 'How would you solve this?' });
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.strictEqual(completed.length, 1, 'the fragment should join the next question');
+  assert.strictEqual(completed[0].text, 'Well How would you solve this?');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-3', text: 'Uh' });
+  await new Promise(resolve => setTimeout(resolve, 2600));
+  assert.strictEqual(completed.length, 1, 'an isolated fragment must be dropped after the merge window');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-4', text: 'Why?' });
+  assert.strictEqual(assembler.flush()?.text, 'Why?', 'a genuine short question must still dispatch');
+  assembler.push({ sessionId: 'session-1', turnId: 'turn-5', text: 'Explain recursion' });
+  assert.strictEqual(assembler.flush()?.text, 'Explain recursion', 'a short direct prompt must still dispatch');
 }
 
 async function verifyAIQueue() {
@@ -117,6 +243,7 @@ async function verifyRecordingTurnDispatchQueue() {
     assert.strictEqual(queue.enqueue({ turnId: `turn-${turn}`, text: `Question ${turn}?` }), true);
   }
   assert.strictEqual(queue.enqueue({ turnId: 'turn-2', text: 'Duplicate question?' }), false);
+  assert.strictEqual(queue.enqueue({ questionId: 'turn-1', turnId: 'different-turn', text: 'Same logical question?' }), false);
   assert.deepStrictEqual(dispatched, ['turn-1'], 'only one recording turn may dispatch while GLM is busy');
 
   for (let turn = 1; turn <= 5; turn += 1) {
@@ -266,11 +393,19 @@ function verifyRendererContract() {
   assert.match(overlay, /src="recording-session\.js"/);
   assert.match(overlay, /src="recording-turn-dispatch-queue\.js"/);
   assert.match(controller, /window\.overlayAPI\.recording\.start/);
+  assert.match(controller, /result\.platform === 'darwin' && !result\.systemAudio\?\.success/);
+  assert.match(controller, /await window\.overlayAPI\.recording\.stop\(\);\s*throw new Error\(`System audio did not start:/);
   assert.match(controller, /current\.status\?\.state !== 'IDLE'/);
+  assert.match(controller, /Promise\.race\(\[new Promise\(resolve => \{/);
+  assert.match(controller, /await stopRendererCapture\(\);[\s\S]*?catch \(error\)[\s\S]*?await window\.overlayAPI\.recording\.stop\(\)/);
   assert.match(controller, /event\.type === 'partial-transcript'/);
   assert.match(controller, /event\.payload\.speaker === 'interviewer'/);
+  assert.match(controller, /speaker === 'candidate'/);
+  assert.match(controller, /event\.payload\.gate\?\.ok !== false/);
   assert.match(controller, /payload\.speaker !== 'interviewer'/);
-  assert.match(controller, /utteranceAssembler\.setSpeaking/);
+  assert.match(controller, /utteranceAssembler\.markTranscriptionPending/);
+  assert.match(controller, /event\.payload\.willTranscribe !== false/);
+  assert.match(controller, /utteranceAssembler\.completeTranscription/);
   assert.match(controller, /state\.liveTurnKey !== liveTurnKey/);
   assert.match(recordingStyles, /data-speaker='interviewer'[\s\S]*#ffd166/);
   assert.match(main, /'partial-transcript'/);
@@ -350,10 +485,17 @@ async function verifySessionLifecycle() {
 
 async function main() {
   verifyRendererContract();
+  verifyTranscriptGate();
   verifyTurnDetection();
   verifyProductionTurnBoundary();
+  await verifySkippedTurnDoesNotBlockQuestion();
+  await verifyTurnFinalizesWithoutTrailingChunks();
   verifyUtteranceAssembly();
-  await verifySpeechAwareDebounce();
+  await verifyCandidateTriggeredAssembly();
+  await verifyQuestionFallback();
+  await verifyQuestionDispatchWithoutStop();
+  await verifyExplicitQuestionFastPath();
+  await verifyShortFragmentHandling();
   await verifyAIQueue();
   await verifyRecordingTurnDispatchQueue();
   await verifyLivePartialTranscription();

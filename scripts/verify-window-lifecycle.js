@@ -13,6 +13,11 @@ if (!mainSource.includes(identityAwareCleanup)) {
   throw new Error('Overlay cleanup must not unregister a replacement window for the same display');
 }
 
+if (!mainSource.includes('app.requestSingleInstanceLock()') ||
+    !mainSource.includes('if (!hasSingleInstanceLock) return;')) {
+  throw new Error('A second app process must not create another set of overlay windows');
+}
+
 const windows = new Map();
 const oldWindow = { name: 'old' };
 const replacementWindow = { name: 'replacement' };

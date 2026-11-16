@@ -1,6 +1,7 @@
 const LEGACY_PLAN_KEYS = {
   daily: 'trial',
-  yearly: 'jobseeker'
+  yearly: 'quarterly',
+  jobseeker: 'quarterly'
 };
 
 export function normalizeLegacyUserPlan(user) {

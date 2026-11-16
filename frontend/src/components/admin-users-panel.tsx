@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { PageHeading, Stat } from "@/components/dashboard-ui";
@@ -25,6 +25,9 @@ type AdminUser = {
     creditsUsed: number;
     creditsRemaining: number;
     dailyCreditLimit: number;
+    trialRequestsUsed: number;
+    trialRequestsRemaining: number;
+    trialRequestsLimit: number;
     creditDay: string | null;
     lastRecordedCreditsUsed: number;
     currentUsageDay: string;
@@ -77,7 +80,7 @@ export function AdminUsersPanel({ mode }: { mode: "users" | "usage" }) {
   const [loading, setLoading] = useState(true);
   const deferredQuery = useDeferredValue(query.trim());
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
@@ -92,12 +95,13 @@ export function AdminUsersPanel({ mode }: { mode: "users" | "usage" }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [deferredQuery, mode, page, pageSize, planFilter, accessFilter, usageFilter]);
 
   useEffect(() => {
-    if (user?.isAdmin) void load();
-    else setLoading(false);
-  }, [user?.isAdmin, deferredQuery, planFilter, accessFilter, usageFilter, page, pageSize, mode]);
+    if (!user?.isAdmin) return;
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [user?.isAdmin, load]);
 
   if (!user?.isAdmin) return <div className="border border-red-400/20 bg-red-400/5 p-6 text-sm text-red-200"><ShieldAlert className="mb-3" size={22} /><strong>Admin access required.</strong><p className="mt-2 text-red-200/70">This account is not included in the server admin allowlist.</p></div>;
 
@@ -148,7 +152,7 @@ export function AdminUsersPanel({ mode }: { mode: "users" | "usage" }) {
         <thead className="text-[#777066]"><tr>{["User", "Plan", "Access", "Payment", "Paid", "Access ends", "Last login", "Joined"].map(label => <th key={label} className="border-b border-white/10 px-4 py-3 font-bold">{label}</th>)}</tr></thead>
         <tbody>{users.map(record => <tr key={record.id} className="border-b border-white/5 align-top"><td className="px-4 py-4"><strong>{record.name || "Unnamed user"}</strong><span className="mt-1 block text-[#777066]">{record.email}</span></td><td className="px-4 py-4">{planName(record.planKey)}</td><td className={`px-4 py-4 font-bold capitalize ${statusClass(record.accessStatus)}`}>{record.accessStatus}</td><td className="px-4 py-4"><strong className="capitalize">{record.payment.status}</strong><span className="mt-1 block text-[#777066]">{record.payment.currency} {record.payment.amount.toLocaleString("en-IN")}</span></td><td className="px-4 py-4 text-[#aaa397]">{dateTime(record.payment.paidAt)}</td><td className="px-4 py-4">{dateTime(record.planExpiresAt)}</td><td className="px-4 py-4 text-[#aaa397]">{dateTime(record.lastLoginAt)}</td><td className="px-4 py-4 text-[#aaa397]">{dateTime(record.createdAt)}</td></tr>)}</tbody>
       </table> : <table className="min-w-245 w-full text-left text-xs">
-        <thead className="text-[#777066]"><tr>{["User", "Plan", "Daily credit usage", "ATS usage", "Usage day", "Access", "Last login"].map(label => <th key={label} className="border-b border-white/10 px-4 py-3 font-bold">{label}</th>)}</tr></thead>
+        <thead className="text-[#777066]"><tr>{["User", "Plan", "Daily credits / trial requests", "ATS usage", "Usage day", "Access", "Last login"].map(label => <th key={label} className="border-b border-white/10 px-4 py-3 font-bold">{label}</th>)}</tr></thead>
         <tbody>{users.map(record => {
           const creditPercent = record.usage.dailyCreditLimit ? Math.min(100, Math.round((record.usage.creditsUsed / record.usage.dailyCreditLimit) * 100)) : 0;
           const atsLimit = record.usage.atsOptimizationsUsed + record.usage.atsOptimizationsRemaining;
@@ -156,9 +160,7 @@ export function AdminUsersPanel({ mode }: { mode: "users" | "usage" }) {
             <td className="px-4 py-4"><strong>{record.name || "Unnamed user"}</strong><span className="mt-1 block text-[#777066]">{record.email}</span></td>
             <td className="px-4 py-4">{planName(record.planKey)}</td>
             <td className="min-w-72 px-4 py-4">
-              <div className="mb-2 flex items-center justify-between gap-4"><strong>{creditPercent}% used</strong><span className="text-[#aaa397]">Limit {record.usage.dailyCreditLimit.toLocaleString("en-IN")}</span></div>
-              <div role="progressbar" aria-label={`${record.email} daily credit usage`} aria-valuemin={0} aria-valuemax={record.usage.dailyCreditLimit} aria-valuenow={record.usage.creditsUsed} className="h-2 overflow-hidden bg-white/10"><div className="h-full bg-gold" style={{ width: `${creditPercent}%` }} /></div>
-              <div className="mt-2 grid grid-cols-2 gap-3"><span><span className="block text-[10px] uppercase text-[#777066]">Used</span><strong>{record.usage.creditsUsed.toLocaleString("en-IN")}</strong></span><span><span className="block text-[10px] uppercase text-[#777066]">Remaining</span><strong>{record.usage.creditsRemaining.toLocaleString("en-IN")}</strong></span></div>
+              {record.planKey === "trial" ? <><div className="mb-2 flex items-center justify-between gap-4"><strong>{record.usage.trialRequestsUsed}/{record.usage.trialRequestsLimit} requests used</strong><span className="text-[#aaa397]">{record.usage.trialRequestsRemaining} left</span></div><div role="progressbar" aria-label={`${record.email} free trial requests`} aria-valuemin={0} aria-valuemax={record.usage.trialRequestsLimit} aria-valuenow={record.usage.trialRequestsUsed} className="h-2 overflow-hidden bg-white/10"><div className="h-full bg-gold" style={{ width: `${record.usage.trialRequestsLimit ? 100 * record.usage.trialRequestsUsed / record.usage.trialRequestsLimit : 0}%` }} /></div></> : <><div className="mb-2 flex items-center justify-between gap-4"><strong>{creditPercent}% used</strong><span className="text-[#aaa397]">Limit {record.usage.dailyCreditLimit.toLocaleString("en-IN")}</span></div><div role="progressbar" aria-label={`${record.email} daily credit usage`} aria-valuemin={0} aria-valuemax={record.usage.dailyCreditLimit} aria-valuenow={record.usage.creditsUsed} className="h-2 overflow-hidden bg-white/10"><div className="h-full bg-gold" style={{ width: `${creditPercent}%` }} /></div><div className="mt-2 grid grid-cols-2 gap-3"><span><span className="block text-[10px] uppercase text-[#777066]">Used</span><strong>{record.usage.creditsUsed.toLocaleString("en-IN")}</strong></span><span><span className="block text-[10px] uppercase text-[#777066]">Remaining</span><strong>{record.usage.creditsRemaining.toLocaleString("en-IN")}</strong></span></div></>}
             </td>
             <td className="px-4 py-4"><strong>{record.usage.atsOptimizationsUsed.toLocaleString("en-IN")} used</strong><span className="mt-1 block text-[#777066]">{record.usage.atsOptimizationsRemaining.toLocaleString("en-IN")} remaining · {atsLimit.toLocaleString("en-IN")} limit</span></td>
             <td className="px-4 py-4"><strong>Today: {record.usage.currentUsageDay}</strong><span className="mt-1 block text-[#777066]">Last recorded: {record.usage.creditDay || "Never"}</span><span className="mt-1 block text-[#777066]">Recorded used: {record.usage.lastRecordedCreditsUsed.toLocaleString("en-IN")}</span></td>

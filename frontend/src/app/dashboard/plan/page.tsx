@@ -66,6 +66,7 @@ export default function PlanPage() {
   }, []);
 
   async function purchase(plan: Plan) {
+    if (plan.key === "trial") return;
     setBusy(plan.key);
     setNotice("");
     try {
@@ -145,12 +146,12 @@ export default function PlanPage() {
       />
       <div className="grid gap-px border border-white/10 bg-white/10 md:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => {
-          const active =
+          const paidActive =
             user?.plan === plan.key &&
-            Boolean(user.planExpiresAt) &&
-            new Date(user.planExpiresAt || 0).getTime() > Date.now();
-          const trialUsed =
-            plan.key === "trial" && user?.trialPurchased === true;
+            user.planActive === true;
+          const trialActive = plan.key === "trial" && user?.plan === "trial" && (user.trialRequestsRemaining || 0) > 0;
+          const trialUsed = plan.key === "trial" && (user?.trialRequestsRemaining || 0) === 0;
+          const active = paidActive || trialActive;
           return (
             <article key={plan.key} className="bg-[#12120f] p-6">
               <div className="flex items-center justify-between">
@@ -164,11 +165,12 @@ export default function PlanPage() {
                 )}
               </div>
               <p className="display-type mt-5 text-4xl font-semibold">
-                ₹{plan.price.toLocaleString("en-IN")}
+                {plan.key === "trial" ? "Free" : `₹${plan.price.toLocaleString("en-IN")}`}
               </p>
               <p className="mt-2 text-xs text-[#777066]">
-                {plan.durationDays} days ·{" "}
-                {plan.dailyCreditLimit.toLocaleString("en-IN")} credits/day
+                {plan.key === "trial"
+                  ? `${user?.trialRequestsRemaining ?? plan.trialRequestLimit} of ${plan.trialRequestLimit} AI requests left`
+                  : `${plan.durationDays} days · ${plan.dailyCreditLimit.toLocaleString("en-IN")} token credits/day`}
               </p>
               <p className="mt-5 min-h-12 text-xs leading-5 text-[#918a7e]">
                 {plan.description}
@@ -192,7 +194,7 @@ export default function PlanPage() {
               </div>
               <button
                 type="button"
-                disabled={!checkoutReady || busy !== null || active || trialUsed}
+                disabled={plan.key === "trial" || !checkoutReady || busy !== null || active || trialUsed}
                 onClick={() => purchase(plan)}
                 className="mt-6 flex w-full items-center justify-center gap-2 border border-gold/50 px-3 py-2.5 text-xs font-bold text-gold disabled:border-white/10 disabled:text-[#5f5a52]"
               >
@@ -204,7 +206,9 @@ export default function PlanPage() {
                   <CreditCard size={14} />
                 )}
                 {trialUsed
-                  ? "Trial already used"
+                  ? "Trial requests used"
+                  : plan.key === "trial"
+                    ? trialActive ? "Free trial active" : "Start with 20 free requests"
                   : active
                     ? "Current plan active"
                     : `Pay ₹${plan.price.toLocaleString("en-IN")}`}

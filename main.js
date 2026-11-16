@@ -92,7 +92,7 @@ try {
   console.error('❌ Error loading .env:', error.message);
 }
 
-const { chatWithGLM, chatWithGLMStream } = require('./chat-service');
+const { chatWithGLM, chatWithGLMStream, getApprovedLibraryAnswer } = require('./chat-service');
 
 // Window size constraints for auto-resize
 const MIN_WIDTH = 600;  // Wider compact strip
@@ -928,7 +928,7 @@ function hideOverlayWindow(win) {
 
 function toggleOverlayWindow(win) {
   if (!win || win.isDestroyed()) return false;
-  if (win.isVisible() && !win.__smartyManuallyHidden) {
+  if (win.isVisible() && win.isFocused() && !win.__smartyManuallyHidden) {
     void stopActiveSystemAudio('overlay hidden by shortcut');
     return hideOverlayWindow(win);
   }
@@ -1099,6 +1099,12 @@ function setupIPCHandlers() {
     }
     if (request.language !== undefined && !SUPPORTED_LANGUAGES.has(request.language)) {
       return { success: false, error: 'Invalid recording language' };
+    }
+    if (process.platform === 'darwin') {
+      const screenAccess = await requestScreenCaptureAccess();
+      if (!screenAccess.granted) {
+        return { success: false, error: 'Screen Recording permission is required for interviewer audio. Enable SmartyAI in System Settings > Privacy & Security > Screen & System Audio Recording, then restart SmartyAI.' };
+      }
     }
     const win = BrowserWindow.fromWebContents(event.sender);
     recordingSession = createRecordingSession();
@@ -1459,6 +1465,17 @@ function setupIPCHandlers() {
     } catch (error) {
       console.error('❌ GLM-5 chat error:', error.message);
       return { success: false, error: error.message };
+    }
+  });
+
+  ipcMain.handle('library:match-answer', async (event, question) => {
+    try {
+      requireString(question, 'question', MAX_CHAT_MESSAGE_BYTES);
+      const example = await getApprovedLibraryAnswer(question);
+      return example ? { matched: true, answer: example.answer } : { matched: false };
+    } catch (error) {
+      console.warn('Library answer lookup failed:', error.message);
+      return { matched: false, error: error.message };
     }
   });
 
@@ -2197,8 +2214,20 @@ async function ensureScreenRecordingPermission() {
  * App Lifecycle Events
  */
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    for (const win of overlayWindows.values()) {
+      if (!win.isDestroyed() && !win.__smartyManuallyHidden) win.showInactive();
+    }
+  });
+}
+
 // Create windows when Electron is ready
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   importLegacyUserData();
   setupCapabilityManager();
   recordingStore = new SessionStore(path.join(app.getPath('userData'), 'sessions'));

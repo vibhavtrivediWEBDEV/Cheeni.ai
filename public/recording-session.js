@@ -183,6 +183,10 @@
         language: localStorage.getItem('selectedLanguage') || 'en'
       });
       if (!result.success) throw new Error(result.error || 'Could not start recording');
+      if (result.platform === 'darwin' && !result.systemAudio?.success) {
+        await window.overlayAPI.recording.stop();
+        throw new Error(`System audio did not start: ${result.systemAudio?.error || 'check Screen Recording permission and restart SmartyAI'}`);
+      }
       state.startedAt = Date.now();
       state.pausedDuration = 0;
       setActive(true);
@@ -229,14 +233,14 @@
   async function stopRendererCapture() {
     clearTimeout(state.videoSegmentTimer);
     if (state.videoRecorder && state.videoRecorder.state !== 'inactive') {
-      await new Promise(resolve => {
+      await Promise.race([new Promise(resolve => {
         const previous = state.videoRecorder.onstop;
         state.videoRecorder.onstop = event => {
           previous?.(event);
-          Promise.resolve(state.stoppingVideo).finally(resolve);
+          Promise.resolve(state.stoppingVideo).then(resolve, resolve);
         };
         state.videoRecorder.stop();
-      });
+      }), new Promise(resolve => setTimeout(resolve, 1500))]);
     }
     for (const pipeline of state.audioPipelines) {
       pipeline.processor.disconnect();
@@ -254,8 +258,13 @@
   async function stopRecording() {
     elements.stop.disabled = true;
     state.active = false;
+    elements.button.textContent = 'STOPPING';
     try {
-      await stopRendererCapture();
+      try {
+        await stopRendererCapture();
+      } catch (error) {
+        showRecordingError(error.message);
+      }
       const result = await window.overlayAPI.recording.stop();
       if (!result.success) {
         const current = await window.overlayAPI.recording.getStatus();
@@ -270,7 +279,8 @@
       elements.pause.classList.remove('resume');
     } catch (error) {
       showRecordingError(error.message);
-      setActive(true);
+      const current = await window.overlayAPI.recording.getStatus().catch(() => null);
+      setActive(current?.status?.state !== 'IDLE');
     } finally {
       elements.stop.disabled = false;
     }
@@ -284,15 +294,24 @@
   function handleRecordingEvent(event) {
     if (!event) return;
     if (event.type === 'turn-state' && event.payload?.speaker === 'interviewer') {
-      state.utteranceAssembler.setSpeaking(event.payload.state !== 'IDLE');
+      if (event.payload.state === 'FINALIZING' && event.payload.willTranscribe !== false) {
+        state.utteranceAssembler.markTranscriptionPending(event.payload.turnId);
+      }
+      state.utteranceAssembler.setInterviewerState(event.payload.state, event.payload.timestamp);
+    } else if (event.type === 'turn-state' && event.payload?.speaker === 'candidate') {
+      if (event.payload.state === 'SPEAKING') state.utteranceAssembler.onCandidateSpeechStart(event.payload.timestamp);
     } else if (event.type === 'partial-transcript') {
       updateLiveTranscript(event.payload);
     } else if (event.type === 'transcript') {
       updateLiveTranscript(event.payload);
-      if (event.payload.speaker === 'interviewer' && String(event.payload.text || '').trim()) {
+      if (event.payload.speaker === 'interviewer' && event.payload.gate?.ok !== false && String(event.payload.text || '').trim()) {
         state.utteranceAssembler.push(event.payload);
       }
+      if (event.payload.speaker === 'interviewer') state.utteranceAssembler.completeTranscription(event.payload.turnId);
     } else if (event.type === 'capture-error' || event.type === 'processing-error') {
+      if (event.type === 'processing-error' && event.payload?.stage === 'transcription') {
+        state.utteranceAssembler.completeTranscription(event.payload.turnId);
+      }
       showRecordingError(event.payload.error);
     }
   }
@@ -309,6 +328,7 @@
     });
     if (!elements.button || !window.overlayAPI?.recording) return;
     state.utteranceAssembler = new window.RecordingUtteranceAssembler({
+      fallbackMs: window.recordingQuestionConfig?.fallbackMs ?? 1000,
       onComplete: payload => window.dispatchEvent(new CustomEvent('smarty-recording-interviewer-question', { detail: payload }))
     });
     elements.button.addEventListener('click', startRecording);

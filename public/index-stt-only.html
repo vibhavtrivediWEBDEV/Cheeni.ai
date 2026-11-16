@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data:; connect-src 'self' https:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https:; frame-src 'self' https://cdn.jsdelivr.net;">
     <title>SmartyAI - Private Conversation Intelligence</title>
     <link rel="stylesheet" href="recording-session.css">
 
@@ -3113,6 +3113,8 @@
     <!-- Response Parser and Code Viewer -->
     <script src="response-parser.js"></script>
     <script src="code-viewer.js"></script>
+    <script src="diagram-viewer.js"></script>
+    <link rel="stylesheet" href="diagram-viewer.css">
     <script src="recording-turn-dispatch-queue.js"></script>
     <script src="recording-utterance-assembler.js"></script>
 
@@ -3650,6 +3652,24 @@
             let streamedMessageElement = null;
 
             try {
+                const approvedLibrary = await window.overlayAPI.getApprovedLibraryAnswer(requestMessage);
+                if (approvedLibrary?.error) throw new Error(approvedLibrary.error);
+                if (approvedLibrary?.matched && approvedLibrary.answer) {
+                    assistantMessage = approvedLibrary.answer;
+                    state.conversationHistory.push({ role: 'assistant', content: assistantMessage });
+                    await persistConversation();
+                    addMessage('assistant', assistantMessage, 'library');
+                    elements.glmStatus.classList.add('connected');
+                    elements.glmStatusText.textContent = 'Ready · Library';
+                    elements.errorBanner.classList.remove('visible');
+                    logConversationLifecycle('LIBRARY', {
+                        ...lifecycle,
+                        transcript: requestMessage,
+                        eventType: 'approved-answer-direct'
+                    });
+                    return true;
+                }
+
                 const requestStartedAt = Date.now();
                 logConversationLifecycle('GLM', { ...lifecycle, transcript: requestMessage, eventType: 'request-start' });
                 console.log('🔄 Calling window.overlayAPI.glmChat...');
@@ -3725,7 +3745,7 @@
                     streamedMessageElement.closest('.message')?.remove();
                     updateMessageVisibility();
                 }
-                showError('Failed to connect to GLM-5: ' + error.message);
+                showError(error.message);
                 elements.glmStatus.classList.add('error');
                 elements.glmStatusText.textContent = 'Error';
                 return false;
@@ -3756,12 +3776,14 @@
             const lifecycle = {
                 sessionId: event.detail?.sessionId || null,
                 turnId: event.detail?.turnId || null,
+                questionId: event.detail?.questionId || null,
                 speaker: event.detail?.speaker || 'interviewer',
                 audioSource: event.detail?.audioSource || 'system',
                 speechEndedAt: event.detail?.speechEndedAt || null,
                 assembledAt: event.detail?.assembledAt || null
             };
             const queued = getRecordingTurnDispatchQueue().enqueue({
+                questionId: lifecycle.questionId,
                 turnId: lifecycle.turnId,
                 question,
                 lifecycle
@@ -3918,9 +3940,14 @@
         }
 
         /**
-         * Code viewer instance
+         * Code viewer instance (hoisted to avoid TDZ)
          */
-        let codeViewer = null;
+        var codeViewer = null;
+
+        /**
+         * Diagram viewer instance (hoisted to avoid TDZ)
+         */
+        var diagramViewer = null;
 
         /**
          * Initialize code viewer
@@ -3929,6 +3956,16 @@
             if (window.CodeViewer && !codeViewer) {
                 codeViewer = new window.CodeViewer();
                 console.log('✅ Code Viewer initialized');
+            }
+        }
+
+        /**
+         * Initialize diagram viewer
+         */
+        function initDiagramViewer() {
+            if (window.DiagramViewer && !diagramViewer) {
+                diagramViewer = new window.DiagramViewer();
+                console.log('✅ Diagram Viewer initialized');
             }
         }
 
@@ -3942,6 +3979,7 @@
             }
 
             initCodeViewer();
+            initDiagramViewer();
 
             const blocks = window.ResponseParser.parseAIResponse(responseText);
 
@@ -3951,19 +3989,36 @@
                     textDiv.innerHTML = window.ResponseParser.processMarkdown(block.content);
                     container.appendChild(textDiv);
                 } else if (block.type === 'code') {
-                    if (codeViewer) {
-                        const codeViewerEl = codeViewer.render(
-                            block.content,
-                            block.language,
-                            block.incomplete
-                        );
-                        container.appendChild(codeViewerEl);
+                    // Route Mermaid diagrams to Diagram Viewer; all other code to Code Viewer.
+                    if (block.isMermaid || block.language === 'mermaid') {
+                        if (diagramViewer) {
+                            const diagramViewerEl = diagramViewer.render(
+                                block.content,
+                                block.incomplete
+                            );
+                            container.appendChild(diagramViewerEl);
+                        } else {
+                            const pre = document.createElement('pre');
+                            const code = document.createElement('code');
+                            code.textContent = block.content;
+                            pre.appendChild(code);
+                            container.appendChild(pre);
+                        }
                     } else {
-                        const pre = document.createElement('pre');
-                        const code = document.createElement('code');
-                        code.textContent = block.content;
-                        pre.appendChild(code);
-                        container.appendChild(pre);
+                        if (codeViewer) {
+                            const codeViewerEl = codeViewer.render(
+                                block.content,
+                                block.language,
+                                block.incomplete
+                            );
+                            container.appendChild(codeViewerEl);
+                        } else {
+                            const pre = document.createElement('pre');
+                            const code = document.createElement('code');
+                            code.textContent = block.content;
+                            pre.appendChild(code);
+                            container.appendChild(pre);
+                        }
                     }
                 }
             });
@@ -4302,6 +4357,7 @@
             elements.glmStatus.classList.toggle('connected', state.glmConfigured);
             elements.glmStatus.classList.toggle('error', !state.glmConfigured);
             elements.glmStatusText.textContent = state.glmConfigured ? 'Ready' : 'Setup required';
+            if (state.glmConfigured) void state.recordingTurnDispatchQueue?.drain();
         }
 
         refreshBackendStatus();

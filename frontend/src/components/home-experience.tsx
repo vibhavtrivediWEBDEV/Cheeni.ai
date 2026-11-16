@@ -113,7 +113,9 @@ export function HomeExperience({ children }: HomeExperienceProps) {
         .from(split.chars, { autoAlpha: 0, yPercent: 18, duration: 0.45, stagger: 0.008 }, "-=0.52")
         .from("[data-hero-copy]", { y: 22, autoAlpha: 0, duration: 0.65 }, "-=0.25")
         .from("[data-hero-actions]", { y: 18, autoAlpha: 0, duration: 0.55 }, "-=0.35")
-        .from("[data-hero-proof] > *", { y: 16, autoAlpha: 0, stagger: 0.08, duration: 0.5 }, "-=0.25")
+        .from("[data-hero-promo]", { y: 20, scale: 0.93, autoAlpha: 0, duration: 0.95, ease: "elastic.out(1, 0.48)" }, "-=0.2")
+        .from("[data-hero-proof] > *", { y: 48, scale: 0.88, autoAlpha: 0, stagger: 0.12, duration: 1.1, ease: "elastic.out(1, 0.5)" }, "-=0.5")
+        .from("[data-hero-disclosure]", { y: 14, scale: 0.96, autoAlpha: 0, duration: 0.88, ease: "elastic.out(1, 0.42)" }, "-=0.75")
         .from(heroDemo, { xPercent: 7, scale: 0.94, autoAlpha: 0, duration: 1.05 }, "-=0.72")
         .from(overlayWindowTarget, { rotateX: 8, rotateY: -10, transformPerspective: 1100, duration: 1.15, ease: "expo.out" }, "<")
         .from(overlayFrameTarget, { clipPath: "inset(0 0 100% 0 round 8px)", duration: 0.85, ease: "expo.inOut" }, "<0.08")
@@ -193,6 +195,7 @@ export function HomeExperience({ children }: HomeExperienceProps) {
             pin: true,
             scrub: 1,
             anticipatePin: 1,
+            refreshPriority: 1,
           },
         });
       }
@@ -203,6 +206,7 @@ export function HomeExperience({ children }: HomeExperienceProps) {
       });
     });
     cleanups.push(() => media.revert());
+    ScrollTrigger.refresh();
 
     if (finePointer) {
       const overlayWindow = heroDemo?.querySelector<HTMLElement>(".home-overlay-window");

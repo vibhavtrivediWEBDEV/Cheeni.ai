@@ -2,25 +2,25 @@
 
 ## Overview
 
-This is a **one-time credit purchase system** using Razorpay. Users buy credits once and use them for AI conversations. No subscriptions, no expiry.
+SmartyAI offers a free trial followed by one-time duration plans. There are no recurring charges or automatic renewals.
 
-## Credit Packs
+## Plans
 
-| Pack | Price | Credits | Cost per Credit |
-|------|-------|---------|-----------------|
-| Starter | ₹49 | 50 | ₹0.98 |
-| Basic | ₹99 | 120 | ₹0.83 |
-| Pro | ₹199 | 300 | ₹0.66 |
-| Ultimate | ₹399 | 800 | ₹0.50 |
+| Plan | Price | Access | Daily token-credit allowance |
+|------|-------|--------|-----------------------------|
+| Free Trial | Free | 20 AI answer requests | Not applicable |
+| Weekly | ₹199 | 7 days | 200 credits/day |
+| Monthly | ₹699 | 30 days | 500 credits/day |
+| 3 Months | ₹1,499 | 90 days | 10,000 credits/day |
 
-**New users get 5 free credits** to start.
+AI answers are billed from actual provider prompt and response tokens at the configured tokens-per-credit rate. The default is 100 provider tokens per credit. A free-trial answer uses one of the 20 requests and does not deduct token credits. Capture actions retain their separately listed fixed costs.
 
 ## Architecture
 
 ```
-User clicks "Buy Credits"
+User selects a paid duration plan
       ↓
-Frontend → POST /api/payment/create-order { packKey: "basic" }
+Frontend → POST /api/payment/create-order { planKey: "weekly", amount: 199 }
       ↓
 Backend → Razorpay.orders.create()
       ↓
@@ -34,7 +34,7 @@ Frontend → POST /api/payment/verify { payment details }
       ↓
 Backend verifies signature + payment status
       ↓
-Backend adds credits to user: User.credits += pack.credits
+Backend activates the purchased plan and access expiry
       ↓
 Payment record updated (status: "paid")
       ↓
@@ -44,8 +44,9 @@ User redirected to home with success message
 ## Database Schema Changes
 
 ### User Model
-- **Removed**: `planKey`, `planExpiresAt` (subscription fields)
-- **Added**: `credits` (Number, default: 5)
+- `planKey` and `planExpiresAt` identify paid duration access.
+- `trialRequestsUsed` tracks the 20-request free-trial allowance.
+- `creditsUsed` and `creditDay` track daily provider-token usage on paid plans.
 
 ### Payment Model (New Collection)
 ```javascript
@@ -56,8 +57,7 @@ User redirected to home with success message
   razorpaySignature: String,
   amount: Number,
   currency: String,
-  credits: Number,
-  packKey: String,
+      planKey: 'weekly' | 'monthly' | 'quarterly',
   status: 'created' | 'paid' | 'failed' | 'refunded',
   createdAt: Date,
   paidAt: Date
@@ -90,11 +90,11 @@ node index.js
 
 ### 3. Access Payment Page
 
-Open: `http://localhost:8080/public/buy-credits.html`
+Open: `http://localhost:3000/pricing` or `http://localhost:3000/dashboard/plan`
 
 Or integrate into your app:
 ```html
-<a href="/public/buy-credits.html">Buy Credits</a>
+<a href="/pricing">View plans</a>
 ```
 
 ## API Endpoints
@@ -106,18 +106,18 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-  "packKey": "basic"
+      "planKey": "weekly",
+      "amount": 199
 }
 
 Response 200:
 {
   "success": true,
   "orderId": "order_abc123",
-  "amount": 99,
+      "amount": 199,
   "currency": "INR",
-  "credits": 120,
-  "packKey": "basic",
-  "packName": "Basic Pack",
+      "planKey": "weekly",
+      "planName": "Weekly",
   "keyId": "rzp_live_xxxxx"
 }
 ```
@@ -131,18 +131,16 @@ Content-Type: application/json
 {
   "razorpay_order_id": "order_abc123",
   "razorpay_payment_id": "pay_xyz789",
-  "razorpay_signature": "abc123...",
-  "packKey": "basic"
+      "razorpay_signature": "abc123..."
 }
 
 Response 200:
 {
   "success": true,
   "message": "Payment verified successfully",
-  "packKey": "basic",
-  "packName": "Basic Pack",
-  "creditsAdded": 120,
-  "totalCredits": 125
+      "planKey": "weekly",
+      "planName": "Weekly",
+      "expiresAt": "2026-11-23T00:00:00.000Z"
 }
 ```
 
@@ -157,9 +155,8 @@ Response 200:
   "payments": [
     {
       "_id": "...",
-      "amount": 99,
-      "credits": 120,
-      "packKey": "basic",
+      "amount": 199,
+      "planKey": "weekly",
       "status": "paid",
       "createdAt": "2026-09-07T...",
       "paidAt": "2026-09-07T..."
@@ -179,9 +176,9 @@ Handles: payment.captured, payment.failed
 
 ## Security Features
 
-✅ **Server-side order creation** (amount never from frontend)  
+✅ **Server-side order creation** (amount validated against the plan catalog)  
 ✅ **Signature verification** (HMAC SHA256)  
-✅ **Payment status check** (Razorpay API fetch)  
+✅ **One-time plan activation** after verified payment  
 ✅ **Webhook signature verification** (optional but recommended)  
 ✅ **Auth token required** for all endpoints  
 ✅ **Key Secret never exposed** to frontend  
@@ -224,8 +221,8 @@ Handles: payment.captured, payment.failed
 
 ### Backend Logs
 ```
-✅ Order created: order_abc123 for user test@example.com, pack: basic, credits: 120
-✅ Payment verified: pay_xyz789 for user test@example.com, pack: basic, credits added: 120
+✅ Order created: order_abc123 for user test@example.com, plan: weekly
+✅ Payment verified: pay_xyz789 for user test@example.com, plan: weekly
 ```
 
 ### MongoDB Queries
@@ -236,8 +233,8 @@ db.payments.find({
   paidAt: { $gte: new Date(Date.now() - 24*60*60*1000) }
 })
 
-// Top users by credits purchased
-db.users.find().sort({ credits: -1 }).limit(10)
+// Active plans
+db.users.find({ planExpiresAt: { $gt: new Date() } }).sort({ planExpiresAt: 1 }).limit(10)
 
 // Payment failures
 db.payments.find({ status: 'failed' })

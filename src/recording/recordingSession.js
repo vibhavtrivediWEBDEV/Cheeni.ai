@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { AudioTurnDetector, DEFAULT_TURN_DETECTION_CONFIG } = require('./audioTurnDetector');
 const { WavChunkWriter, createWavHeader } = require('./sessionStore');
 const { AIQueue } = require('./aiQueue');
+const { evaluateTranscript } = require('./transcriptGate');
 
 const DEFAULT_RECORDING_CONFIG = Object.freeze({
   audioChunkMs: 30_000,
@@ -326,6 +327,7 @@ class RecordingSession extends EventEmitter {
       const result = await this.transcribe(turn.temporaryPath, this.language);
       this.markTiming(turn.turnId, 'transcriptionEnd');
       const timings = this.timings.get(turn.turnId) || {};
+      const gate = evaluateTranscript(result.text);
       const isQuestion = turn.speaker === 'interviewer' && isQuestionOrPrompt(result.text);
       const event = {
         sessionId: this.session.sessionId,
@@ -333,6 +335,7 @@ class RecordingSession extends EventEmitter {
         speaker: turn.speaker,
         audioSource: turn.source,
         isQuestion,
+        gate,
         isFinal: true,
         startedAt: turn.startedAt,
         endedAt: turn.endedAt,

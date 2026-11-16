@@ -23,6 +23,7 @@ class AudioTurnDetector extends EventEmitter {
     this.silenceDurationMs = 0;
     this.turnStartedAt = null;
     this.lastPartialAt = null;
+    this.inactivityTimer = null;
   }
 
   push(chunk, metadata = {}) {
@@ -38,7 +39,10 @@ class AudioTurnDetector extends EventEmitter {
 
     if (this.state === 'IDLE') {
       this.addPreRoll(chunk, durationMs);
-      if (speech) this.startTurn(timestamp, durationMs);
+      if (speech) {
+        this.startTurn(timestamp, durationMs);
+        this.scheduleInactivityFinalization();
+      }
       return;
     }
 
@@ -57,10 +61,21 @@ class AudioTurnDetector extends EventEmitter {
       this.finalize(timestamp + durationMs, turnDurationMs >= this.config.maxTurnMs ? 'max-duration' : 'silence');
       return;
     }
+    this.scheduleInactivityFinalization();
     this.emitPartial(timestamp + durationMs);
   }
 
+  scheduleInactivityFinalization() {
+    clearTimeout(this.inactivityTimer);
+    this.inactivityTimer = setTimeout(() => {
+      this.inactivityTimer = null;
+      if (this.state !== 'IDLE') this.finalize(Date.now(), 'silence');
+    }, this.config.endSilenceMs);
+  }
+
   flush(timestamp = Date.now()) {
+    clearTimeout(this.inactivityTimer);
+    this.inactivityTimer = null;
     if (this.state !== 'IDLE') this.finalize(timestamp, 'flush');
   }
 
@@ -96,9 +111,12 @@ class AudioTurnDetector extends EventEmitter {
   }
 
   finalize(endedAt, reason) {
-    this.setState('FINALIZING', endedAt);
+    clearTimeout(this.inactivityTimer);
+    this.inactivityTimer = null;
+    const willTranscribe = this.speechDurationMs >= this.config.minSpeechMs;
+    this.setState('FINALIZING', endedAt, { willTranscribe });
     const audio = Buffer.concat(this.turnChunks);
-    if (this.speechDurationMs >= this.config.minSpeechMs) {
+    if (willTranscribe) {
       this.emit('turn', {
         speaker: this.speaker,
         startedAt: this.turnStartedAt,
@@ -115,10 +133,10 @@ class AudioTurnDetector extends EventEmitter {
     this.setState('IDLE', endedAt);
   }
 
-  setState(state, timestamp) {
+  setState(state, timestamp, detail = {}) {
     if (state === this.state) return;
     this.state = state;
-    this.emit('state', { speaker: this.speaker, state, timestamp });
+    this.emit('state', { speaker: this.speaker, state, timestamp, ...detail });
   }
 }
 

@@ -1,0 +1,24 @@
+{
+  "name": "smartyai-podcast-promo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local, editable SmartyAI podcast promo",
+  "scripts": {
+    "scene:build": "tsc -p packages/studio/tsconfig.json",
+    "video:full": "node scripts/render-full.mjs",
+    "audio:sample": "node scripts/sample-audio.mjs",
+    "audio:elevenlabs": "node scripts/elevenlabs-audio.mjs --sample",
+    "voices:elevenlabs": "node scripts/elevenlabs-audio.mjs --voices",
+    "check": "hypit check sample.svml --workspace ."
+  },
+  "dependencies": {
+    "@hyperframes/engine": "0.7.101",
+    "@hyperframes/producer": "0.7.101",
+    "@hypit/hypit": "0.2.17",
+    "@smartyai/podcast-scene": "file:packages/studio",
+    "esbuild": "0.25.12",
+    "ffmpeg-static": "5.3.0",
+    "ffprobe-static": "3.1.0",
+    "hyperframes": "0.8.141"
+  }
+}

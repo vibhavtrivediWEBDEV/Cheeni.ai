@@ -161,6 +161,10 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     });
   },
 
+  getApprovedLibraryAnswer: async (question) => {
+    return await ipcRenderer.invoke('library:match-answer', question);
+  },
+
   getBackendConfig: async () => {
     return await ipcRenderer.invoke('backend:get-config');
   },

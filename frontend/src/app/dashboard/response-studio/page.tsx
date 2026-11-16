@@ -27,6 +27,22 @@ const tabs: { id: Tab; title: string; icon: typeof Sparkles }[] = [
   { id: "library", title: "Library & history", icon: History },
 ];
 
+function matchingExample(question: string, examples: Example[]) {
+  const aliases: Record<string, string> = { exp: "experience", yrs: "years", yr: "year", dev: "developer", proj: "project" };
+  const ignored = new Set(["a", "an", "and", "about", "are", "can", "did", "do", "for", "how", "i", "is", "me", "my", "of", "the", "tell", "that", "to", "was", "what", "when", "where", "why", "with", "you", "your"]);
+  const terms = (value: string) => [...new Set((value.toLowerCase().match(/[a-z0-9]{3,}/g) || []).map(term => aliases[term] || term).filter(term => !ignored.has(term)))];
+  const questionTerms = terms(question);
+  return examples
+    .map(example => {
+      const exampleTerms = terms(example.question);
+      const overlap = questionTerms.filter(term => exampleTerms.includes(term)).length;
+      const matches = questionTerms.join(" ") === exampleTerms.join(" ") || (questionTerms.length === 1 && exampleTerms.includes(questionTerms[0])) || (overlap >= 2 && overlap / questionTerms.length >= 0.5);
+      return { example, score: matches ? 1 : 0 };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((left, right) => right.score - left.score)[0]?.example;
+}
+
 export default function ResponseStudioPage() {
   const [tab, setTab] = useState<Tab>("configure");
   const [preferences, setPreferences] = useState<Preferences>(defaults);
@@ -83,6 +99,13 @@ export default function ResponseStudioPage() {
     setBusy(compare ? "compare" : "ask"); setError(""); setNotice("");
     setCurrentAnswer(""); setTemporaryAnswer("");
     try {
+      const approved = !compare ? matchingExample(question.trim(), examples) : undefined;
+      if (approved) {
+        setCurrentAnswer(approved.answer);
+        setPreferredAnswer(approved.answer);
+        setNotice("Showing your approved Library answer.");
+        return;
+      }
       const saved = await apiRequest<{ choices: { message: { content: string } }[] }>("/api/studio/ask", {
         method: "POST", body: JSON.stringify({ question: question.trim() }),
       });
@@ -152,10 +175,10 @@ export default function ResponseStudioPage() {
     </div>}
 
     {(tab === "ask" || tab === "teach") && <div className="space-y-6">
-      <section className="border border-white/10 bg-[#12120f] p-6 md:p-8"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Ask SmartyAI</h2><p className="mt-2 text-sm text-[#aaa397]">Real provider answers, using your saved resume and job description. Each generated answer uses chat credits.</p></div><span className="border border-gold/30 px-3 py-1 text-xs text-gold">Live generation</span></div>
+      <section className="border border-white/10 bg-[#12120f] p-6 md:p-8"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-white">Ask SmartyAI</h2><p className="mt-2 text-sm text-[#aaa397]">Answers follow your Response Studio settings and are billed from actual provider prompt and response tokens at the configured tokens-per-credit rate. Answers are not shortened to fit your remaining daily credits.</p></div><span className="border border-gold/30 px-3 py-1 text-xs text-gold">Live generation</span></div>
         <Field label="Interview question"><textarea className="studio-input min-h-28 resize-y" maxLength={4000} value={question} onChange={event => { setQuestion(event.target.value); setCurrentAnswer(""); setTemporaryAnswer(""); setPreferredAnswer(""); }} placeholder="Tell me about a technical challenge you solved..." /></Field>
         <div className="mt-4 flex flex-wrap gap-3"><button type="button" disabled={!!busy || !question.trim()} onClick={() => void ask(false)} className="inline-flex items-center gap-2 bg-gold px-5 py-3 text-sm font-bold text-ink disabled:opacity-50"><Play size={16} />{busy === "ask" ? "Generating..." : "Generate answer"}</button><button type="button" disabled={!!busy || !question.trim()} onClick={() => void ask(true)} className="inline-flex items-center gap-2 border border-gold/50 px-5 py-3 text-sm text-gold disabled:opacity-50"><FlaskConical size={16} />{busy === "compare" ? "Comparing..." : "Compare saved vs draft"}</button></div>
-        <p className="mt-3 text-xs text-[#aaa397]">Compare makes two billable requests. Draft settings on Configure are temporary and are never saved by comparing.</p>
+        <p className="mt-3 text-xs text-[#aaa397]">Compare generates two answers. During the free trial, each uses one of your 20 requests; on a paid plan, each is billed by actual provider-token usage. Draft settings on Configure are temporary and are never saved by comparing.</p>
       </section>
       {(currentAnswer || temporaryAnswer) && <div className="grid gap-4 lg:grid-cols-2"><Answer label="Saved profile" content={currentAnswer} /><Answer label="Temporary draft" content={temporaryAnswer} empty="Choose Compare to test unsaved settings beside the saved profile." /></div>}
       {tab === "teach" && temporaryAnswer && <button type="button" onClick={() => setPreferredAnswer(temporaryAnswer)} className="inline-flex items-center gap-2 border border-white/20 px-4 py-2 text-sm text-white"><Check size={16} />Use draft answer as starting point</button>}

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check payment-security.js && node --check test/index.test.js && node --check test/payment-security.test.js",
+    "check": "node --check index.js && node --check plan-compat.js && node --check payment-security.js && node --check test/index.test.js && node --check test/free-trial.test.js && node --check test/payment-security.test.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

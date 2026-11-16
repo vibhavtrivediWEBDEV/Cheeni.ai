@@ -1,0 +1,34 @@
+{
+  "audience": "Job interview candidates (working assumption)",
+  "cta": "Download SmartyAI (public URL not provided)",
+  "sample": [
+    { "host": "Maya", "voice": "Samantha", "spoken": "An interview question catches you off guard?", "caption": "An interview question catches you off guard?", "startFrame": 9 },
+    { "host": "Leo", "voice": "Daniel", "spoken": "Smarty AI keeps your approved answers close, in a compact desktop overlay.", "caption": "SmartyAI keeps your approved answers close, in a compact desktop overlay.", "startFrame": 76 }
+  ],
+  "full": [
+    { "host": "Maya", "voice": "Samantha", "startFrame": 12, "endFrame": 136, "spoken": "The question lands. You know your experience, but where do you start?" },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 152, "endFrame": 324, "spoken": "Before the call, shape your answers in Response Studio. Set your style, ask, and compare." },
+    { "host": "Maya", "voice": "Samantha", "startFrame": 344, "endFrame": 436, "spoken": "And if an answer sounds more like me?" },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 440, "endFrame": 520, "spoken": "Approve it to guide relevant future replies." },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 536, "endFrame": 680, "spoken": "Add your own resume and role details for context. You're in control of what you share." },
+    { "host": "Maya", "voice": "Samantha", "startFrame": 700, "endFrame": 754, "spoken": "Then the interview starts." },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 758, "endFrame": 902, "spoken": "Choose when to turn on your microphone or supported system audio." },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 918, "endFrame": 1090, "spoken": "Need the question on screen? Trigger a screenshot so SmartyAI can read it." },
+    { "host": "Maya", "voice": "Samantha", "startFrame": 1106, "endFrame": 1218, "spoken": "I can see the answer while the conversation keeps moving." },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 1224, "endFrame": 1288, "spoken": "And return to it in your history." },
+    { "host": "Maya", "voice": "Samantha", "startFrame": 1302, "endFrame": 1370, "spoken": "Prepare with intention. Stay present in the moment." },
+    { "host": "Leo", "voice": "Daniel", "startFrame": 1380, "endFrame": 1432, "spoken": "Explore SmartyAI." }
+  ],
+  "fullDraft": [
+    { "host": "Maya", "beat": "hook / problem", "text": "An interview question catches you off guard? That pause can feel much longer than it is." },
+    { "host": "Leo", "beat": "solution", "text": "SmartyAI keeps your approved answers close, in a compact desktop overlay." },
+    { "host": "Maya", "beat": "demo setup", "text": "What would I see if I opened it before an interview?" },
+    { "host": "Leo", "beat": "demo", "text": "In Response Studio, you prepare answers you approve. Here's an illustrative example with dummy data." },
+    { "host": "Maya", "beat": "context", "text": "And the guidance can use my resume and the job description?" },
+    { "host": "Leo", "beat": "context", "text": "Yes. You choose that context, and the compact overlay keeps the conversation in view." },
+    { "host": "Maya", "beat": "control", "text": "What about microphone or screen capture?" },
+    { "host": "Leo", "beat": "control", "text": "You control capture explicitly, and the desktop app asks for the required permissions." },
+    { "host": "Maya", "beat": "recap", "text": "So I can prepare my own answers, then bring that context into the moment." },
+    { "host": "Leo", "beat": "CTA", "text": "Explore the workspace and download SmartyAI." }
+  ]
+}

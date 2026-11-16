@@ -1,0 +1,18 @@
+<?svml using="@hypit/markup@1"?>
+<svml>
+  <import as="time" from="@hypit/timeline-author@1"/>
+  <import as="spatial" from="@hypit/spatial@1"/>
+  <import as="studio" from="@smartyai/podcast-scene@1"/>
+  <import as="film" from="@hypit/film@1"/>
+  <import as="render" from="@hypit/render-hyperframes@1"/>
+  <import as="style" source="./sample.svs"/>
+
+  <time:Clock id="clock" frame-rate="24"/>
+  <time:Timeline id="animation" clock={clock} end="9s"/>
+  <spatial:Canvas id="canvas" width="720" height="1280"/>
+  <studio:Studio id="podcast" timeline={animation.timeline} canvas={canvas} during="program"/>
+  <film:Film id="main" canvas={canvas} timeline={animation.timeline} appearance={style.film.main}>
+    <film:Track source={podcast.track}/>
+  </film:Film>
+  <render:Video id="final" composition={main.composition} timeline={animation.timeline}/>
+</svml>

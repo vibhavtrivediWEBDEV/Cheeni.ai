@@ -21,8 +21,9 @@
         }
 
         enqueue(turn) {
-            const turnId = String(turn?.turnId || '').trim();
+            const turnId = String(turn?.questionId || turn?.turnId || '').trim();
             if (!turnId || this.pendingTurnIds.has(turnId) || this.acceptedTurnIds.has(turnId)) return false;
+            turn.dispatchId = turnId;
             this.pendingTurnIds.add(turnId);
             this.pending.push(turn);
             void this.drain();
@@ -39,8 +40,8 @@
                     const result = await this.worker(turn, () => { accepted = true; });
                     if (!accepted && result !== true) break;
                     this.pending.shift();
-                    this.pendingTurnIds.delete(turn.turnId);
-                    this.rememberAccepted(turn.turnId);
+                    this.pendingTurnIds.delete(turn.dispatchId);
+                    this.rememberAccepted(turn.dispatchId);
                 }
             } finally {
                 this.running = false;

@@ -25,11 +25,12 @@
     "test:native-runtime": "node scripts/verify-native-runtime.js",
     "test:recording": "node scripts/verify-recording-engine.js",
     "test:backend-routing": "node scripts/verify-backend-routing.js",
+    "test:library-matching": "node scripts/verify-library-matching.js",
     "test:glm-local": "electron scripts/verify-local-glm.js",
     "test:glm-latency": "electron scripts/verify-glm-latency.js",
     "test:server": "npm ci --prefix server && npm run check --prefix server && npm test --prefix server",
-    "test:ci": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:backend-routing && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:server",
-    "test:release": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:security && npm run test:capabilities && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:native-runtime && npm run test:server"
+    "test:ci": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:library-matching && npm run test:backend-routing && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:server",
+    "test:release": "node --check main.js && node --check preload.js && node --check chat-service.js && npm run test:library-matching && npm run test:security && npm run test:capabilities && npm run test:platform && npm run test:audio && npm run test:windows && npm run test:overlay-input && npm run test:shortcuts && npm run test:window-lifecycle && npm run test:native-runtime && npm run test:server"
   },
   "keywords": [
     "electron",

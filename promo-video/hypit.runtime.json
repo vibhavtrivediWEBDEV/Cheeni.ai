@@ -1,0 +1,11 @@
+{
+  "format": "hypit.runtime-local@1",
+  "dataRoot": ".hypit/runtimes/local",
+  "endpoints": {
+    "media.local": { "use": "@hypit/provider-media-local", "config": { "defaultConcurrency": 2 } },
+    "hyperframes.local": { "use": "@hypit/provider-hyperframes-local", "config": {
+      "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "workers": 2, "defaultConcurrency": 1
+    } }
+  }
+}

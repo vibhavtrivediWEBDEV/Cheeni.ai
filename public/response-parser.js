@@ -38,11 +38,17 @@ function parseAIResponse(text) {
     const codeContent = match[2].trim();
 
     if (codeContent) {
-      blocks.push({
+      const block = {
         type: 'code',
         content: codeContent, // Preserve raw code content
         language: language
-      });
+      };
+      // Surface Mermaid diagrams explicitly for downstream routing.
+      if (language === 'mermaid') {
+        block.isMermaid = true;
+        block.diagramType = detectMermaidDiagramType(codeContent);
+      }
+      blocks.push(block);
     }
 
     lastIndex = match.index + match[0].length;
@@ -145,6 +151,29 @@ function detectLanguage(code) {
   }
 
   return '';
+}
+
+/**
+ * Detect Mermaid diagram type from the first line (best-effort).
+ * @param {string} mermaidSrc - Mermaid source.
+ * @returns {string|null} - Diagram type label or null.
+ */
+function detectMermaidDiagramType(mermaidSrc) {
+  if (!mermaidSrc) return null;
+  const firstLine = mermaidSrc.trim().split('\n')[0].toLowerCase();
+  if (!firstLine) return null;
+
+  if (firstLine.startsWith('flowchart') || firstLine.startsWith('graph')) return 'Flowchart';
+  if (firstLine.startsWith('sequencediagram')) return 'Sequence';
+  if (firstLine.startsWith('classdiagram')) return 'Class';
+  if (firstLine.startsWith('statediagram')) return 'State';
+  if (firstLine.startsWith('erdiagram')) return 'ER';
+  if (firstLine.startsWith('journey')) return 'Journey';
+  if (firstLine.startsWith('gantt')) return 'Gantt';
+  if (firstLine.startsWith('pie')) return 'Pie';
+  if (firstLine.startsWith('mindmap')) return 'Mindmap';
+  if (firstLine.startsWith('gitgraph')) return 'Git';
+  return null;
 }
 
 /**

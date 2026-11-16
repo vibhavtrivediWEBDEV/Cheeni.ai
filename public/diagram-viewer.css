@@ -231,10 +231,6 @@
     overflow-wrap: break-word;
 }
 
-.diagram-error:before {
-    content: "⚠️ ";
-}
-
 /* Close button for fullscreen */
 .diagram-fullscreen-close {
     position: fixed;

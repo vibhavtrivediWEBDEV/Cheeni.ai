@@ -267,7 +267,7 @@ User can edit & approve → New teaching example
 
 ## Cost Impact
 
-- Each preview generation: 2 credits (existing chat cost)
+- Each preview generation is billed from actual provider prompt and response token usage using the configured tokens-per-credit rate.
 - Teaching examples storage: Free
 - Retrieval: In-memory caching for frequently used examples
 

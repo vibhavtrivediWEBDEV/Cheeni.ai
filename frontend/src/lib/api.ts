@@ -13,21 +13,24 @@ export type Plan = {
   currency: string;
   durationDays: number;
   dailyCreditLimit: number;
+  trialRequestLimit?: number;
   description: string;
   atsResumeLimit: number;
   linkedinApplications: number;
   naukriApplications: number;
   applicationsUnlimited?: boolean;
   dailyApplicationLimit?: number;
-  creditCosts: Record<"chat" | "screenshot" | "microphone" | "system-audio", number>;
+  creditCosts: Record<"chat", null> & Record<"screenshot" | "microphone" | "system-audio", number>;
+  tokensPerCredit: number;
 };
 
-const CREDIT_COSTS: Plan["creditCosts"] = { chat: 2, screenshot: 4, microphone: 2, "system-audio": 2 };
+const CREDIT_COSTS: Plan["creditCosts"] = { chat: null, screenshot: 4, microphone: 2, "system-audio": 2 };
+const TOKENS_PER_CREDIT = 100;
 export const LAUNCH_PLANS: Plan[] = [
-  { key: "trial", name: "One-day Trial", price: 10, currency: "INR", durationDays: 1, dailyCreditLimit: 100, description: "Test SmartyAI for one focused interview day.", atsResumeLimit: 1, linkedinApplications: 0, naukriApplications: 0, creditCosts: CREDIT_COSTS },
-  { key: "weekly", name: "Interview Week", price: 499, currency: "INR", durationDays: 7, dailyCreditLimit: 200, description: "Focused preparation and live support for interview week.", atsResumeLimit: 1, linkedinApplications: 0, naukriApplications: 0, creditCosts: CREDIT_COSTS },
-  { key: "monthly", name: "Notice Period", price: 1999, currency: "INR", durationDays: 30, dailyCreditLimit: 500, description: "Daily practice and interview support throughout your notice period.", atsResumeLimit: 10, linkedinApplications: 10, naukriApplications: 20, creditCosts: CREDIT_COSTS },
-  { key: "jobseeker", name: "Job Seeker", price: 9999, currency: "INR", durationDays: 90, dailyCreditLimit: 10000, description: "High-volume preparation and job-search support for active candidates.", atsResumeLimit: 50, linkedinApplications: 100, naukriApplications: 100, applicationsUnlimited: true, dailyApplicationLimit: 20, creditCosts: CREDIT_COSTS },
+  { key: "trial", name: "Free Trial", price: 0, currency: "INR", durationDays: 0, dailyCreditLimit: 0, trialRequestLimit: 20, description: "Try SmartyAI with 20 AI answers. No card required.", atsResumeLimit: 0, linkedinApplications: 0, naukriApplications: 0, creditCosts: CREDIT_COSTS, tokensPerCredit: TOKENS_PER_CREDIT },
+  { key: "weekly", name: "Weekly", price: 199, currency: "INR", durationDays: 7, dailyCreditLimit: 200, description: "Interview preparation and live support for one week.", atsResumeLimit: 1, linkedinApplications: 0, naukriApplications: 0, creditCosts: CREDIT_COSTS, tokensPerCredit: TOKENS_PER_CREDIT },
+  { key: "monthly", name: "Monthly", price: 699, currency: "INR", durationDays: 30, dailyCreditLimit: 500, description: "Interview preparation and live support for one month.", atsResumeLimit: 10, linkedinApplications: 10, naukriApplications: 20, creditCosts: CREDIT_COSTS, tokensPerCredit: TOKENS_PER_CREDIT },
+  { key: "quarterly", name: "3 Months", price: 1499, currency: "INR", durationDays: 90, dailyCreditLimit: 10000, description: "Interview preparation and live support for three months.", atsResumeLimit: 50, linkedinApplications: 100, naukriApplications: 100, applicationsUnlimited: true, dailyApplicationLimit: 20, creditCosts: CREDIT_COSTS, tokensPerCredit: TOKENS_PER_CREDIT },
 ];
 
 export type Payment = {
@@ -46,7 +49,11 @@ export type Account = {
   name: string;
   plan: string;
   planExpiresAt: string | null;
+  planActive: boolean;
   trialPurchased: boolean;
+  trialRequestsUsed: number;
+  trialRequestsRemaining: number;
+  trialRequestsLimit: number;
   apiKey: string | null;
   payment?: Payment;
   creditsUsed: number;
@@ -54,6 +61,7 @@ export type Account = {
   dailyCreditLimit: number;
   creditDay: string;
   creditCosts: Plan["creditCosts"];
+  tokensPerCredit: number;
   atsOptimizationsUsed: number;
   atsOptimizationsRemaining: number;
   isAdmin?: boolean;
@@ -72,7 +80,8 @@ function nonNegativeNumber(value: unknown, fallback: number) {
 }
 
 export function normalizeAccount(account: Partial<Account>): Account {
-  const plan = LAUNCH_PLANS.find(candidate => candidate.key === account.plan) || LAUNCH_PLANS[0];
+  const normalizedPlan = account.plan === "jobseeker" ? "quarterly" : account.plan;
+  const plan = LAUNCH_PLANS.find(candidate => candidate.key === normalizedPlan) || LAUNCH_PLANS[0];
   const dailyCreditLimit = nonNegativeNumber(account.dailyCreditLimit, plan.dailyCreditLimit);
   const creditsUsed = nonNegativeNumber(account.creditsUsed, 0);
   const atsOptimizationsUsed = nonNegativeNumber(account.atsOptimizationsUsed, 0);
@@ -81,9 +90,13 @@ export function normalizeAccount(account: Partial<Account>): Account {
     id: account.id || "",
     email: account.email || "",
     name: account.name || "",
-    plan: account.plan || plan.key,
+    plan: normalizedPlan || plan.key,
     planExpiresAt: account.planExpiresAt || null,
+    planActive: account.planActive === true,
     trialPurchased: account.trialPurchased === true,
+    trialRequestsUsed: nonNegativeNumber(account.trialRequestsUsed, 0),
+    trialRequestsRemaining: nonNegativeNumber(account.trialRequestsRemaining, plan.trialRequestLimit || 0),
+    trialRequestsLimit: nonNegativeNumber(account.trialRequestsLimit, plan.trialRequestLimit || 0),
     apiKey: account.apiKey || null,
     payment: account.payment,
     creditsUsed,
@@ -91,6 +104,7 @@ export function normalizeAccount(account: Partial<Account>): Account {
     dailyCreditLimit,
     creditDay: account.creditDay || new Date().toISOString().slice(0, 10),
     creditCosts: account.creditCosts || plan.creditCosts,
+    tokensPerCredit: typeof account.tokensPerCredit === "number" && account.tokensPerCredit > 0 ? account.tokensPerCredit : plan.tokensPerCredit,
     atsOptimizationsUsed,
     atsOptimizationsRemaining: nonNegativeNumber(
       account.atsOptimizationsRemaining,
@@ -173,12 +187,12 @@ export async function getPlans(): Promise<Plan[]> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/plans`, {
       headers: TUNNEL_HEADERS,
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
     if (!response.ok) return [];
     const payload = (await response.json()) as { plans?: Plan[] };
     const plans = Array.isArray(payload.plans) ? payload.plans : [];
-    return plans.length === LAUNCH_PLANS.length && plans.every(plan => Number.isFinite(plan.dailyCreditLimit))
+    return plans.length === LAUNCH_PLANS.length && plans.every(plan => Number.isFinite(plan.dailyCreditLimit) && Number.isFinite(plan.price))
       ? plans
       : LAUNCH_PLANS;
   } catch {

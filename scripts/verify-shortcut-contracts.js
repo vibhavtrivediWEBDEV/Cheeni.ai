@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const root = path.resolve(__dirname, '..');
 const mainSource = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
@@ -37,6 +38,25 @@ const closeShortcut = registeredActions.find(match => match[2] === 'close');
 if (closeShortcut?.[1] !== 'CommandOrControl+Alt+X') {
   throw new Error('Overlay visibility toggle must use CommandOrControl+Alt+X without Shift');
 }
+const toggleSource = mainSource.match(/function toggleOverlayWindow\(win\) \{[\s\S]*?\n\}\n\nfunction registerMeetingShortcuts/);
+if (!toggleSource) throw new Error('Overlay visibility toggle is missing');
+const visibilityActions = [];
+const toggleWindow = vm.runInNewContext(`${toggleSource[0].replace(/\n\nfunction registerMeetingShortcuts$/, '')}; toggleOverlayWindow`, {
+  showOverlayWindow: () => visibilityActions.push('show'),
+  hideOverlayWindow: () => visibilityActions.push('hide'),
+  stopActiveSystemAudio: () => Promise.resolve()
+});
+const overlayWindow = {
+  isDestroyed: () => false,
+  isVisible: () => true,
+  isFocused: () => false,
+  __smartyManuallyHidden: false
+};
+toggleWindow(overlayWindow);
+if (visibilityActions.pop() !== 'show') throw new Error('Shortcut must bring an unfocused overlay into the current fullscreen Space');
+overlayWindow.isFocused = () => true;
+toggleWindow(overlayWindow);
+if (visibilityActions.pop() !== 'hide') throw new Error('Shortcut must hide a focused overlay');
 const clipboardShortcut = registeredActions.find(match => match[2] === 'clipboard-paste');
 if (clipboardShortcut?.[1] !== 'CommandOrControl+Alt+P') {
   throw new Error('Clipboard paste must use CommandOrControl+Alt+P without Shift');

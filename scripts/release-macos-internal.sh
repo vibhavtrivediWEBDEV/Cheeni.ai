@@ -45,6 +45,7 @@ for architecture in arm64 x64; do
     "$disk_image"
   shasum -a 256 "$disk_image" > "$disk_image.sha256"
 
+  mkdir -p "$MOUNT_DIR"
   hdiutil attach "$disk_image" -nobrowse -readonly -mountpoint "$MOUNT_DIR" -quiet
   mounted_app="$MOUNT_DIR/SmartyAI.app"
   unpacked_resources="$mounted_app/Contents/Resources/app.asar.unpacked"
