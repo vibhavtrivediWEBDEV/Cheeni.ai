@@ -447,6 +447,20 @@ test('email/password auth, API key access, purchase, credits, and OTP removal wo
     assert.equal(paymentOrderResponse.status, 503);
     assert.equal((await json(paymentOrderResponse)).error.message, 'Payment gateway is not configured');
 
+    const quarterlyOrderResponse = await fetch(`${baseUrl}/api/payment/create-order`, {
+      method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planKey: 'quarterly', amount: 1499 })
+    });
+    assert.equal(quarterlyOrderResponse.status, 503);
+    assert.equal((await json(quarterlyOrderResponse)).error.message, 'Payment gateway is not configured');
+
+    const legacyPriceResponse = await fetch(`${baseUrl}/api/payment/create-order`, {
+      method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planKey: 'monthly', amount: 1999 })
+    });
+    assert.equal(legacyPriceResponse.status, 400);
+    assert.equal((await json(legacyPriceResponse)).error.message, 'Invalid payment amount');
+
     const activePlanOrderResponse = await fetch(`${baseUrl}/api/payment/create-order`, {
       method: 'POST', headers: { ...authHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({ planKey: 'trial', amount: 0 })
