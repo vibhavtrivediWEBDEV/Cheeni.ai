@@ -147,7 +147,8 @@
       "extendInfo": {
         "NSAudioCaptureUsageDescription": "SmartyAI captures system audio only when you start transcription for a conversation.",
         "NSScreenCaptureUsageDescription": "SmartyAI captures your screen only when you request visual context or screenshot assistance.",
-        "NSMicrophoneUsageDescription": "SmartyAI uses your microphone only when you start voice input or transcription."
+        "NSMicrophoneUsageDescription": "SmartyAI uses your microphone only when you start voice input or transcription.",
+        "LSUIElement": true
       }
     }
   }

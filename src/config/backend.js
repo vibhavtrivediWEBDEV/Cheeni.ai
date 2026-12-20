@@ -1,5 +1,6 @@
 const DEVELOPMENT_BACKEND_URL = 'http://localhost:8080';
-const PRODUCTION_BACKEND_URL = 'https://bhavishya.site';
+// bhavishya.site is offline; packaged builds use the backend running on this Mac.
+const PRODUCTION_BACKEND_URL = 'http://localhost:8080';
 const LEGACY_BACKEND_URLS = new Set([
   'https://2s24z27j-8080.inc1.devtunnels.ms',
   'https://smarty-backend-em4h.onrender.com'

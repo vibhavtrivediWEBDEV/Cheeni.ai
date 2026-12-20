@@ -370,6 +370,12 @@ if (process.platform === 'darwin') {
   app.dock.hide();
 }
 
+// skipTransformProcessType: without it, every setVisibleOnAllWorkspaces call
+// turns SmartyAI back into a regular foreground (Dock) app for a moment. macOS
+// does not let regular apps draw over another app's full-screen Space, so the
+// overlay disappeared whenever Chrome/Zoom/etc. went full screen.
+const FULLSCREEN_SPACE_OPTIONS = { visibleOnFullScreen: true, skipTransformProcessType: true };
+
 // Store all overlay windows (one per display)
 const overlayWindows = new Map(); // Map<displayId, BrowserWindow>
 const focusIntervals = new Map(); // Map<displayId, intervalId>
@@ -708,7 +714,7 @@ function createOverlayWindow(display) {
     win.setAlwaysOnTop(true, 'screen-saver');
     
     // Make visible on all workspaces including full-screen apps.
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
     win.setHiddenInMissionControl(true);
     win.excludedFromShownWindowsMenu = true;
     win.setMinimizable(false);
@@ -718,7 +724,7 @@ function createOverlayWindow(display) {
     win.once('ready-to-show', () => {
       enforcePrivacyProtection(win);
       win.setAlwaysOnTop(true, 'screen-saver', 1);
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
       win.show();
       win.focus(); // Force focus to bring to front
       win.moveTop();
@@ -768,7 +774,7 @@ function createOverlayWindow(display) {
     
     // macOS-specific: Also re-assert workspace visibility
     if (process.platform === 'darwin') {
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
     }
   });
   
@@ -782,7 +788,7 @@ function createOverlayWindow(display) {
     win.setAlwaysOnTop(true, 'screen-saver', 1);
     
     if (process.platform === 'darwin') {
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
     }
   });
 
@@ -803,7 +809,7 @@ function createOverlayWindow(display) {
     
     // macOS-specific: Re-assert workspace visibility
     if (process.platform === 'darwin') {
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
     }
   }, 250); // Reduced from 1000ms for faster response
 
@@ -911,7 +917,7 @@ function showOverlayWindow(win, { focus = true } = {}) {
   enforcePrivacyProtection(win);
   win.setAlwaysOnTop(true, 'screen-saver', 1);
   if (process.platform === 'darwin') {
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setVisibleOnAllWorkspaces(true, FULLSCREEN_SPACE_OPTIONS);
   }
   focus ? win.show() : win.showInactive();
   if (focus) win.focus();
